@@ -1,0 +1,41 @@
+# Version control and CI
+.git
+.gitignore
+.github
+
+# Secrets and local environment (never sent to the build context)
+.env
+.env.*
+*.pem
+*.key
+
+# Binaries and build output
+/spellweb
+/spellweb.exe
+/spell
+/spell.exe
+*.exe
+/dist/
+/bin/
+/.toolbin/
+
+# Local data, databases, and scratch space
+/spellweb-data/
+/data/
+/tmp/
+*.db
+*.db-wal
+*.db-shm
+*.test
+*.out
+coverage.*
+
+# Deployment assets, docs, and local scripts are not needed in the image
+deploy/
+docs/
+scripts/
+docker-compose.yml
+Dockerfile
+.dockerignore
+README.md
+AGENTS.md

@@ -1,0 +1,67 @@
+[Unit]
+Description=spellweb companion server for the spell CLI
+Documentation=https://github.com/err0rgod/spellweb/blob/master/docs/deploy.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=spellweb
+Group=spellweb
+
+# /var/lib/spellweb holds spellweb.db, installed spell packs, and the spell
+# cache/config directories. systemd creates it with the right owner and mode.
+StateDirectory=spellweb
+StateDirectoryMode=0750
+
+# Runtime configuration (secrets included). Must be readable by root only:
+#   install -d -m 0750 -o root -g spellweb /etc/spellweb
+#   install -m 0640 -o root -g spellweb deploy/spellweb.env.example /etc/spellweb/spellweb.env
+EnvironmentFile=/etc/spellweb/spellweb.env
+
+# Keep the spell CLI's user directories inside the writable state directory.
+Environment=HOME=/var/lib/spellweb
+Environment=XDG_CACHE_HOME=/var/lib/spellweb/cache
+Environment=XDG_CONFIG_HOME=/var/lib/spellweb/config
+
+ExecStart=/usr/local/bin/spellweb
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+KillMode=mixed
+LimitNOFILE=65536
+
+# Logging goes to the journal: journalctl -u spellweb -f
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=spellweb
+
+# Hardening. The process only needs to write under /var/lib/spellweb.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/spellweb
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RemoveIPC=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

@@ -8,6 +8,7 @@
     {{if $t.Version}}<span>version {{$t.Version}}</span>{{end}}
     {{if $t.Aliases}}<span>aliases: {{join $t.Aliases ", "}}</span>{{end}}
     <span>{{$d.Total}} commands</span>
+    {{if or $d.Filter $d.Group}}<span>{{$d.TotalMatch}} matching</span>{{end}}
   </div>
 </section>
 
@@ -18,17 +19,17 @@
   {{if or $d.Filter $d.Group}}<a class="button-link" href="/tools/{{$t.ID}}">Clear</a>{{end}}
 </form>
 
-<div class="group-chips">
-  <a href="/tools/{{$t.ID}}{{if $d.Filter}}?q={{urlquery $d.Filter}}{{end}}" class="{{if eq $d.Group ""}}active{{end}}">All ({{$d.Total}})</a>
+<nav class="group-chips" aria-label="Filter by group">
+  <a href="/tools/{{$t.ID}}{{if $d.Filter}}?q={{urlquery $d.Filter}}{{end}}"{{if eq $d.Group ""}} class="active" aria-current="page"{{end}}>All ({{$d.Total}})</a>
   {{range $d.Groups}}{{if .Name}}
-  <a href="/tools/{{$t.ID}}?group={{urlquery .Name}}{{if $d.Filter}}&q={{urlquery $d.Filter}}{{end}}" class="{{if eq $d.Group .Name}}active{{end}}">{{.Name}} ({{.Count}})</a>
+  <a href="/tools/{{$t.ID}}?group={{urlquery .Name}}{{if $d.Filter}}&amp;q={{urlquery $d.Filter}}{{end}}"{{if eq $d.Group .Name}} class="active" aria-current="page"{{end}}>{{.Name}} ({{.Count}})</a>
   {{end}}{{end}}
-</div>
+</nav>
 
 {{if eq $d.TotalMatch 0}}
 <p class="empty">No commands or flags match {{if $d.Filter}}"{{$d.Filter}}"{{else}}this filter{{end}}.</p>
 {{else}}
-<p class="result-count">Showing {{len $d.Entries}} of {{$d.TotalMatch}} matching commands{{if gt $d.TotalMatch $d.Total}} ({{$d.Total}} total){{end}}.</p>
+<p class="result-count">Showing {{len $d.Entries}} of {{$d.TotalMatch}} matching commands ({{$d.Total}} total).</p>
 <div class="command-list">
   {{range $d.Entries}}
   <article class="command-row">
@@ -40,14 +41,22 @@
       {{if .Examples}}<span>{{len .Examples}} examples</span>{{end}}
       {{if risk .RiskHints}}<span class="badge badge-danger">destructive</span>{{end}}
     </div>
+    {{if .Flags}}
+    <details class="inline-flags">
+      <summary>Flags</summary>
+      <ul>
+        {{range .Flags}}<li><code>{{flagDisplay .}}</code>{{if .Short}} (<code>-{{.Short}}</code>){{end}} {{truncate .Description 160}}</li>{{end}}
+      </ul>
+    </details>
+    {{end}}
   </article>
   {{end}}
 </div>
 {{if gt $d.Pages 1}}
 <nav class="pager" aria-label="Pagination">
-  {{if gt $d.Page 1}}<a href="/tools/{{$t.ID}}?page={{dec $d.Page}}{{if $d.Filter}}&q={{urlquery $d.Filter}}{{end}}{{if $d.Group}}&group={{urlquery $d.Group}}{{end}}">Previous</a>{{end}}
-  <span>Page {{$d.Page}} of {{$d.Pages}}</span>
-  {{if lt $d.Page $d.Pages}}<a href="/tools/{{$t.ID}}?page={{inc $d.Page}}{{if $d.Filter}}&q={{urlquery $d.Filter}}{{end}}{{if $d.Group}}&group={{urlquery $d.Group}}{{end}}">Next</a>{{end}}
+  {{if gt $d.Page 1}}<a href="/tools/{{$t.ID}}?page={{dec $d.Page}}{{if $d.Filter}}&amp;q={{urlquery $d.Filter}}{{end}}{{if $d.Group}}&amp;group={{urlquery $d.Group}}{{end}}" rel="prev" aria-label="Previous page">Previous</a>{{end}}
+  <span aria-current="page">Page {{$d.Page}} of {{$d.Pages}}</span>
+  {{if lt $d.Page $d.Pages}}<a href="/tools/{{$t.ID}}?page={{inc $d.Page}}{{if $d.Filter}}&amp;q={{urlquery $d.Filter}}{{end}}{{if $d.Group}}&amp;group={{urlquery $d.Group}}{{end}}" rel="next" aria-label="Next page">Next</a>{{end}}
 </nav>
 {{end}}
 {{end}}

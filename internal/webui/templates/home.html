@@ -19,17 +19,24 @@
   </form>
   <div class="cast-result" data-cast-result hidden></div>
   <p class="auth-banner">Cast proposals are validated against the spellbook; review every command before running it.</p>
+  <noscript><p class="auth-banner">Cast needs JavaScript enabled in your browser.</p></noscript>
   {{end}}
 </section>
 
-<section class="results" data-results data-query="{{.Query}}" hidden>
+<noscript>
+  <p class="empty">Live search needs JavaScript. Browse <a href="/tools">all tools</a> instead, or run <code>spell "your query"</code> in a terminal.</p>
+</noscript>
+
+<section class="results" data-results data-query="{{.Query}}" aria-live="polite" hidden>
   <h2>Results</h2>
+  <p class="empty" data-result-loading hidden>Searching...</p>
   <ol class="result-list" data-result-list></ol>
   <p class="empty" data-result-empty hidden>No commands matched that search. Try different words.</p>
 </section>
 
 <section class="tools-overview">
   <h2>Browse tools</h2>
+  {{if $d.ToolCards}}
   <div class="tool-grid">
     {{range $d.ToolCards}}
     <a class="tool-card" href="/tools/{{.Tool.ID}}">
@@ -45,5 +52,8 @@
     </a>
     {{end}}
   </div>
+  {{else}}
+  <p class="empty">No tools are installed on this server yet.</p>
+  {{end}}
 </section>
 {{template "foot" .}}{{end}}

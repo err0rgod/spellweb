@@ -1,0 +1,739 @@
+package webui
+
+import (
+	"bytes"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"net/url"
+	"strings"
+	"testing"
+)
+
+// --- Test data shapes mirroring the contract the server package fills in. ---
+
+type testToolInfo struct {
+	ID         string
+	Name       string
+	Aliases    []string
+	Summary    string
+	Version    string
+	SourceRef  string
+	EntryCount int
+}
+
+type testFlag struct {
+	Name        string
+	Short       string
+	Type        string
+	Description string
+	Required    bool
+	Default     string
+	Repeatable  bool
+	Global      bool
+	SingleDash  bool
+}
+
+type testArg struct {
+	Name        string
+	Type        string
+	Description string
+	Required    bool
+	Default     string
+	Variadic    bool
+}
+
+type testExample struct {
+	Command     string
+	Description string
+}
+
+type testEntry struct {
+	ID          string
+	Tool        string
+	Path        []string
+	Summary     string
+	Explanation string
+	Synopsis    string
+	Usage       []string
+	Args        []testArg
+	Flags       []testFlag
+	Examples    []testExample
+	RiskHints   []string
+	SourceRef   string
+}
+
+func (e testEntry) PathString() string { return strings.Join(e.Path, " ") }
+
+type testGroup struct {
+	Name  string
+	Count int
+}
+
+type testToolCard struct {
+	Tool   testToolInfo
+	Groups int
+	Sample []testEntry
+}
+
+type testRelated struct {
+	Entry    testEntry
+	ToolName string
+}
+
+type testHomeData struct {
+	ToolCount      int
+	CommandCount   int
+	FlagCount      int
+	ExampleQueries []string
+	ToolCards      []testToolCard
+	CastEnabled    bool
+}
+
+type testToolPageData struct {
+	Tool       testToolInfo
+	Groups     []testGroup
+	Total      int
+	Filter     string
+	Group      string
+	Entries    []testEntry
+	Page       int
+	Pages      int
+	TotalMatch int
+	PageSize   int
+}
+
+type testCommandPageData struct {
+	Entry     testEntry
+	Tool      testToolInfo
+	ToolName  string
+	Related   []testRelated
+	ArgCount  int
+	FlagCount int
+}
+
+type testPage struct {
+	Title  string
+	Query  string
+	Active string
+	Error  string
+	Data   any
+	Tools  []testToolInfo
+}
+
+// --- Template funcs matching the names and signatures the server provides. ---
+
+func testFuncs() template.FuncMap {
+	return template.FuncMap{
+		"join": func(items []string, sep string) string { return strings.Join(items, sep) },
+		"deref": func(s *string) string {
+			if s == nil {
+				return ""
+			}
+			return *s
+		},
+		"add":   func(a, b int) int { return a + b },
+		"sub":   func(a, b int) int { return a - b },
+		"inc":   func(a int) int { return a + 1 },
+		"dec":   func(a int) int { return a - 1 },
+		"pathq": func(p []string) string { return url.QueryEscape(strings.Join(p, " ")) },
+		"flagToken": func(f testFlag) string {
+			prefix := "--"
+			if f.SingleDash {
+				prefix = "-"
+			}
+			return prefix + f.Name
+		},
+		"flagDisplay": func(f testFlag) string {
+			prefix := "--"
+			if f.SingleDash {
+				prefix = "-"
+			}
+			tok := prefix + f.Name
+			if f.Type != "" && !strings.EqualFold(f.Type, "bool") && !strings.EqualFold(f.Type, "boolean") {
+				tok += " <" + f.Type + ">"
+			}
+			return tok
+		},
+		"cmdline": func(e testEntry, name string) string {
+			if len(e.Path) == 0 {
+				return name
+			}
+			return name + " " + strings.Join(e.Path, " ")
+		},
+		"risk": func(hints []string) bool {
+			for _, h := range hints {
+				if strings.EqualFold(h, "destructive") {
+					return true
+				}
+			}
+			return false
+		},
+		"truncate": func(s string, max int) string {
+			r := []rune(strings.TrimSpace(s))
+			if len(r) <= max {
+				return string(r)
+			}
+			if max <= 3 {
+				return string(r[:max])
+			}
+			return string(r[:max-3]) + "..."
+		},
+		"seq": func(n int) []int {
+			out := make([]int, 0, n)
+			for i := 1; i <= n; i++ {
+				out = append(out, i)
+			}
+			return out
+		},
+	}
+}
+
+func parseTemplates(t *testing.T) *template.Template {
+	t.Helper()
+	tmpl, err := template.New("").Funcs(testFuncs()).ParseFS(Templates(), "*.html")
+	if err != nil {
+		t.Fatalf("parse templates: %v", err)
+	}
+	return tmpl
+}
+
+func execTemplate(t *testing.T, tmpl *template.Template, name string, data any) string {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&buf, name, data); err != nil {
+		t.Fatalf("execute %s: %v", name, err)
+	}
+	return buf.String()
+}
+
+func assertContains(t *testing.T, page, want string) {
+	t.Helper()
+	if !strings.Contains(page, want) {
+		t.Errorf("page missing %q", want)
+	}
+}
+
+func assertNotContains(t *testing.T, page, unwanted string) {
+	t.Helper()
+	if strings.Contains(page, unwanted) {
+		t.Errorf("page unexpectedly contains %q", unwanted)
+	}
+}
+
+func TestAccessible(t *testing.T) {
+	if err := Accessible(); err != nil {
+		t.Fatalf("Accessible: %v", err)
+	}
+	required := []string{
+		"templates/layout.html", "templates/home.html", "templates/tools.html",
+		"templates/tool.html", "templates/command.html", "templates/error.html",
+		"static/style.css", "static/webui.css", "static/app.js",
+	}
+	for _, name := range required {
+		info, err := fs.Stat(assets, name)
+		if err != nil {
+			t.Fatalf("stat %s: %v", name, err)
+		}
+		if info.Size() == 0 {
+			t.Errorf("%s is empty", name)
+		}
+	}
+	// Templates() and Static() must expose the same roots.
+	for _, name := range []string{"layout.html", "home.html", "tools.html", "tool.html", "command.html", "error.html"} {
+		if _, err := fs.Stat(Templates(), name); err != nil {
+			t.Errorf("Templates() missing %s: %v", name, err)
+		}
+	}
+	for _, name := range []string{"style.css", "webui.css", "app.js"} {
+		if _, err := fs.Stat(Static(), name); err != nil {
+			t.Errorf("Static() missing %s: %v", name, err)
+		}
+	}
+}
+
+func TestTemplateDefinitionsExist(t *testing.T) {
+	tmpl := parseTemplates(t)
+	for _, name := range []string{"head", "foot", "home.html", "tools.html", "tool.html", "command.html", "error.html"} {
+		if tmpl.Lookup(name) == nil {
+			t.Errorf("template %q is not defined", name)
+		}
+	}
+}
+
+func sampleTool() testToolInfo {
+	return testToolInfo{
+		ID: "git", Name: "git", Aliases: []string{"git-scm"}, Summary: "Distributed version control",
+		Version: "2.45", SourceRef: "https://git-scm.com/docs", EntryCount: 12,
+	}
+}
+
+func sampleEntry() testEntry {
+	return testEntry{
+		ID:          "git:commit",
+		Tool:        "git",
+		Path:        []string{"commit"},
+		Summary:     "Record changes to the repository",
+		Explanation: "Creates a new commit from staged changes.",
+		Synopsis:    "git commit [options]",
+		Usage:       []string{"git commit [-a] [-m <msg>]"},
+		Args: []testArg{
+			{Name: "pathspec", Type: "string", Description: "Files to commit", Variadic: true},
+		},
+		Flags: []testFlag{
+			{Name: "message", Short: "m", Type: "string", Description: "Commit message", Required: true},
+			{Name: "amend", Type: "bool", Description: "Amend the previous commit"},
+			{Name: "all", Short: "a", Type: "bool", Description: "Stage all modified files", Global: true},
+			{Name: "force", Type: "bool", Description: "Skip hooks", Repeatable: true, SingleDash: false},
+		},
+		Examples: []testExample{
+			{Command: "git commit -m \"Initial commit\"", Description: "Create the first commit"},
+		},
+		SourceRef: "git-commit(1)",
+	}
+}
+
+func safeSearchPage() testPage {
+	return testPage{
+		Title:  "Spell - command companion",
+		Query:  "undo last commit",
+		Active: "home",
+		Data: testHomeData{
+			ToolCount:      2,
+			CommandCount:   20,
+			FlagCount:      80,
+			ExampleQueries: []string{"undo last commit", "list s3 buckets"},
+			CastEnabled:    true,
+			ToolCards: []testToolCard{{
+				Tool: sampleTool(),
+				Sample: []testEntry{
+					{ID: "git:commit", Tool: "git", Path: []string{"commit"}, Summary: "Record changes"},
+					{ID: "git:status", Tool: "git", Path: []string{"status"}, Summary: "Show status"},
+				},
+			}},
+		},
+	}
+}
+
+func TestHomeTemplate(t *testing.T) {
+	tmpl := parseTemplates(t)
+	page := execTemplate(t, tmpl, "home.html", safeSearchPage())
+
+	assertContains(t, page, "<h1>What do you want to do?</h1>")
+	assertContains(t, page, `data-results`)
+	assertContains(t, page, `data-query="undo last commit"`)
+	assertContains(t, page, `data-result-list`)
+	assertContains(t, page, `data-result-empty`)
+	assertContains(t, page, `data-result-loading`)
+	assertContains(t, page, "20 commands and 80 flags")
+	assertContains(t, page, "data-cast-form")
+	assertContains(t, page, "Cast proposals are validated")
+	assertContains(t, page, `href="/?q=undo%20last%20commit"`)
+	assertContains(t, page, `href="/?q=list%20s3%20buckets"`)
+	assertContains(t, page, `href="/tools/git"`)
+	assertContains(t, page, `<code>commit</code>`)
+	assertContains(t, page, `<code>status</code>`)
+	// Exactly one h1, with the layout head/foot wrapping the page.
+	assertContains(t, page, `<header class="site-header">`)
+	assertContains(t, page, `<footer class="site-footer">`)
+}
+
+func TestHomeTemplateCastDisabled(t *testing.T) {
+	tmpl := parseTemplates(t)
+	p := safeSearchPage()
+	hd := p.Data.(testHomeData)
+	hd.CastEnabled = false
+	hd.ToolCards = nil
+	p.Data = hd
+	page := execTemplate(t, tmpl, "home.html", p)
+
+	assertNotContains(t, page, "data-cast-form")
+	assertNotContains(t, page, "data-cast-result")
+	assertNotContains(t, page, "Ask cast")
+	assertContains(t, page, "No tools are installed on this server yet.")
+}
+
+func TestHomeTemplateEmptyQuery(t *testing.T) {
+	tmpl := parseTemplates(t)
+	p := safeSearchPage()
+	p.Query = ""
+	page := execTemplate(t, tmpl, "home.html", p)
+	assertContains(t, page, `data-query=""`)
+	assertNotContains(t, page, "data-query=\"undo")
+}
+
+func TestToolsTemplate(t *testing.T) {
+	tmpl := parseTemplates(t)
+	page := execTemplate(t, tmpl, "tools.html", testPage{
+		Title: "Tools - Spell", Active: "tools",
+		Tools: []testToolInfo{sampleTool(), {ID: "curl", Name: "curl", Summary: "Transfer data", Version: "8.0", EntryCount: 5}},
+	})
+	assertContains(t, page, "<h1>Tools</h1>")
+	assertContains(t, page, `aria-current="page"`)
+	assertContains(t, page, `href="/tools/git"`)
+	assertContains(t, page, `href="/tools/curl"`)
+	assertContains(t, page, "aliases: git-scm")
+	assertContains(t, page, "5 commands")
+
+	empty := execTemplate(t, tmpl, "tools.html", testPage{Title: "Tools", Active: "tools"})
+	assertContains(t, empty, "No tools are installed")
+}
+
+func sampleToolPage() testPage {
+	t := sampleTool()
+	e := sampleEntry()
+	e.Flags = nil
+	return testPage{
+		Title: "git - Spell", Active: "tools",
+		Data: testToolPageData{
+			Tool:       t,
+			Groups:     []testGroup{{Name: "commit", Count: 3}, {Name: "remote", Count: 2}},
+			Total:      12,
+			Filter:     "commit",
+			Group:      "commit",
+			Entries:    []testEntry{e},
+			Page:       2,
+			Pages:      3,
+			TotalMatch: 7,
+			PageSize:   60,
+		},
+	}
+}
+
+func TestToolTemplateWithFilterAndPages(t *testing.T) {
+	tmpl := parseTemplates(t)
+	page := execTemplate(t, tmpl, "tool.html", sampleToolPage())
+
+	assertContains(t, page, "<h1>git <span class=\"muted\">git</span></h1>")
+	assertContains(t, page, "12 commands")
+	assertContains(t, page, "7 matching")
+	assertContains(t, page, `class="active"`)
+	assertContains(t, page, "commit (3)")
+	assertContains(t, page, "Showing 1 of 7 matching commands (12 total).")
+	assertContains(t, page, `aria-label="Pagination"`)
+	assertContains(t, page, `rel="prev"`)
+	assertContains(t, page, `rel="next"`)
+	assertContains(t, page, "Page 2 of 3")
+	assertContains(t, page, "page=1")
+	assertContains(t, page, "page=3")
+	assertContains(t, page, "q=commit")
+	assertContains(t, page, "group=commit")
+	assertContains(t, page, `href="/tools/git?page=3&amp;q=commit&amp;group=commit" rel="next"`)
+	assertContains(t, page, "Record changes to the repository")
+}
+
+func TestToolTemplatePaginationEdgesAndEmpty(t *testing.T) {
+	tmpl := parseTemplates(t)
+
+	// First page only has a next link; single page has no pager at all.
+	p := sampleToolPage()
+	d := p.Data.(testToolPageData)
+	d.Page = 1
+	d.Pages = 2
+	d.Filter = ""
+	d.Group = ""
+	d.TotalMatch = 70
+	d.Total = 70
+	p.Data = d
+	page := execTemplate(t, tmpl, "tool.html", p)
+	assertContains(t, page, `rel="next"`)
+	assertNotContains(t, page, `rel="prev"`)
+	assertContains(t, page, "70 matching")
+
+	d.Page = 1
+	d.Pages = 1
+	p.Data = d
+	page = execTemplate(t, tmpl, "tool.html", p)
+	assertNotContains(t, page, `class="pager"`)
+
+	// Empty filtered result.
+	d.Entries = nil
+	d.TotalMatch = 0
+	d.Filter = "zzz"
+	p.Data = d
+	page = execTemplate(t, tmpl, "tool.html", p)
+	assertContains(t, page, "No commands or flags match")
+	assertContains(t, page, `"zzz"`)
+	assertContains(t, page, ">Clear</a>")
+}
+
+func TestCommandTemplate(t *testing.T) {
+	tmpl := parseTemplates(t)
+	entry := sampleEntry()
+	entry.RiskHints = []string{"destructive"}
+	rel := sampleEntry()
+	rel.ID = "git:revert"
+	rel.Path = []string{"revert"}
+	rel.Summary = "Revert a commit"
+	page := execTemplate(t, tmpl, "command.html", testPage{
+		Title: "git commit - Spell", Data: testCommandPageData{
+			Entry:     entry,
+			Tool:      sampleTool(),
+			ToolName:  "git",
+			ArgCount:  len(entry.Args),
+			FlagCount: len(entry.Flags),
+			Related:   []testRelated{{Entry: rel, ToolName: "git"}},
+		},
+	})
+
+	// Command title and copy button.
+	assertContains(t, page, `<code id="command-title" class="command-title">git commit</code>`)
+	assertContains(t, page, `data-copy-target="#command-title"`)
+	assertContains(t, page, "Copy command")
+	assertNotContains(t, page, "<script>")
+
+	// Destructive badge and flag anatomy.
+	assertContains(t, page, `<span class="badge badge-danger">destructive</span>`)
+	assertContains(t, page, "<h2>Flags <span class=\"count\">4</span></h2>")
+	assertContains(t, page, `data-filter-target="#flag-table"`)
+	assertContains(t, page, `id="flag-table"`)
+	assertContains(t, page, `id="flag-message"`)
+	assertContains(t, page, `href="#flag-message"`)
+	assertContains(t, page, `id="flag-amend"`)
+	assertContains(t, page, `href="#flag-amend"`)
+	assertContains(t, page, "<code>--message</code>")
+	assertContains(t, page, "<code>-m</code>")
+	assertContains(t, page, `<span class="badge badge-danger">required</span>`)
+	assertContains(t, page, `<span class="badge">global</span>`)
+	assertContains(t, page, "(repeatable)")
+
+	// Arguments, examples, related, source.
+	assertContains(t, page, "<h2>Arguments <span class=\"count\">1</span></h2>")
+	assertContains(t, page, "<code>pathspec...</code>")
+	assertContains(t, page, "git commit -m &#34;Initial commit&#34;")
+	assertContains(t, page, `href="/command/git:revert"`)
+	assertContains(t, page, "git revert")
+	assertContains(t, page, "git-commit(1)")
+
+	// Active nav: command pages have no active tab, so no aria-current on nav.
+	assertNotContains(t, page, `aria-current="page"`)
+}
+
+func TestCommandTemplateNonDestructiveAndEscaping(t *testing.T) {
+	tmpl := parseTemplates(t)
+	entry := sampleEntry()
+	entry.RiskHints = []string{"network"}
+	entry.Summary = `<script>alert("xss")</script>`
+	entry.Flags = entry.Flags[:1]
+	entry.Flags[0].Default = `"quoted"`
+	page := execTemplate(t, tmpl, "command.html", testPage{
+		Title: "git commit - Spell", Data: testCommandPageData{
+			Entry: entry, Tool: sampleTool(), ToolName: "git",
+			ArgCount: len(entry.Args), FlagCount: len(entry.Flags),
+		},
+	})
+	assertNotContains(t, page, "<script>alert")
+	assertContains(t, page, "&lt;script&gt;alert(&#34;xss&#34;)&lt;/script&gt;")
+	assertNotContains(t, page, "badge-danger\">destructive")
+	assertContains(t, page, "(default: &#34;quoted&#34;)")
+}
+
+func TestErrorTemplate(t *testing.T) {
+	tmpl := parseTemplates(t)
+	page := execTemplate(t, tmpl, "error.html", testPage{
+		Title: "Error - Spell", Error: "Unknown tool: <bad>",
+	})
+	assertContains(t, page, "<h1>Something went wrong</h1>")
+	assertContains(t, page, "Unknown tool: &lt;bad&gt;")
+	assertContains(t, page, `href="/"`)
+	assertContains(t, page, `href="/tools"`)
+}
+
+func TestTemplatesEscapeDynamicData(t *testing.T) {
+	tmpl := parseTemplates(t)
+	payload := `"><img src=x onerror=alert(1)><script>alert(2)</script>`
+
+	home := safeSearchPage()
+	home.Query = payload
+	home.Title = payload
+	hd := home.Data.(testHomeData)
+	hd.ExampleQueries = []string{payload}
+	home.Data = hd
+	homePage := execTemplate(t, tmpl, "home.html", home)
+	if strings.Contains(homePage, "<img src=x") || strings.Contains(homePage, "<script>alert(2)") {
+		t.Errorf("home.html did not escape dynamic data")
+	}
+
+	toolPage := sampleToolPage()
+	td := toolPage.Data.(testToolPageData)
+	td.Filter = payload
+	td.Group = payload
+	td.Tool.Summary = payload
+	toolPage.Data = td
+	tp := execTemplate(t, tmpl, "tool.html", toolPage)
+	if strings.Contains(tp, "<img src=x") || strings.Contains(tp, "<script>alert(2)") {
+		t.Errorf("tool.html did not escape dynamic data")
+	}
+
+	cmdPage := execTemplate(t, tmpl, "command.html", testPage{
+		Title: "x", Data: testCommandPageData{
+			Entry: testEntry{
+				ID: "git:commit", Tool: "git", Path: []string{"commit"},
+				Summary: payload, Explanation: payload, Synopsis: payload,
+				Flags: []testFlag{{Name: "x", Description: payload}},
+			},
+			Tool: testToolInfo{ID: "git", Name: "git", Summary: payload}, ToolName: "git",
+			FlagCount: 1,
+		},
+	})
+	if strings.Contains(cmdPage, "<img src=x") || strings.Contains(cmdPage, "<script>alert(2)") {
+		t.Errorf("command.html did not escape dynamic data")
+	}
+}
+
+func TestAllPagesAccessibilityBaseline(t *testing.T) {
+	tmpl := parseTemplates(t)
+	pages := map[string]string{
+		"home.html":    execTemplate(t, tmpl, "home.html", safeSearchPage()),
+		"tools.html":   execTemplate(t, tmpl, "tools.html", testPage{Title: "Tools", Active: "tools", Tools: []testToolInfo{sampleTool()}}),
+		"tool.html":    execTemplate(t, tmpl, "tool.html", sampleToolPage()),
+		"error.html":   execTemplate(t, tmpl, "error.html", testPage{Title: "Error", Error: "nope"}),
+		"command.html": execTemplate(t, tmpl, "command.html", testPage{Title: "cmd", Data: testCommandPageData{Entry: sampleEntry(), Tool: sampleTool(), ToolName: "git", FlagCount: 4, ArgCount: 1}}),
+	}
+	for name, page := range pages {
+		if !strings.Contains(page, `<html lang="en">`) {
+			t.Errorf("%s: missing html lang", name)
+		}
+		if !strings.Contains(page, `name="viewport"`) {
+			t.Errorf("%s: missing viewport meta", name)
+		}
+		if !strings.Contains(page, `name="theme-color"`) {
+			t.Errorf("%s: missing theme-color meta", name)
+		}
+		if strings.Count(page, "<h1") != 1 {
+			t.Errorf("%s: expected exactly one h1, got %d", name, strings.Count(page, "<h1"))
+		}
+		if !strings.Contains(page, `aria-label="Search commands"`) {
+			t.Errorf("%s: search input missing label", name)
+		}
+		if !strings.Contains(page, `href="#main"`) || !strings.Contains(page, `id="main"`) {
+			t.Errorf("%s: missing skip link target", name)
+		}
+		if !strings.Contains(page, "https://github.com/err0rgod/spell") {
+			t.Errorf("%s: missing spell repo footer link", name)
+		}
+		if !strings.Contains(page, `src="/static/app.js"`) {
+			t.Errorf("%s: missing app.js script", name)
+		}
+		if !strings.Contains(page, `href="/static/style.css"`) || !strings.Contains(page, `href="/static/webui.css"`) {
+			t.Errorf("%s: missing stylesheet link", name)
+		}
+	}
+}
+
+func TestStaticAssets(t *testing.T) {
+	read := func(fsys fs.FS, name string) string {
+		t.Helper()
+		b, err := fs.ReadFile(fsys, name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if len(b) == 0 {
+			t.Fatalf("%s is empty", name)
+		}
+		return string(b)
+	}
+
+	appJS := read(Static(), "app.js")
+	styleCSS := read(Static(), "style.css")
+	webuiCSS := read(Static(), "webui.css")
+
+	// ASCII only everywhere in the embedded assets.
+	err := fs.WalkDir(assets, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		b, err := fs.ReadFile(assets, path)
+		if err != nil {
+			return err
+		}
+		for i, c := range b {
+			if c > 127 {
+				return fmt.Errorf("%s has non-ASCII byte 0x%02x at offset %d", path, c, i)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("ASCII scan failed: %v", err)
+	}
+
+	// app.js: every innerHTML assignment must be a clear or go through esc().
+	for i, line := range strings.Split(appJS, "\n") {
+		if !strings.Contains(line, "innerHTML =") {
+			continue
+		}
+		trimmed := strings.TrimSpace(line)
+		if strings.HasSuffix(trimmed, "innerHTML = '';") || strings.HasSuffix(trimmed, "innerHTML = \"\";") {
+			continue
+		}
+		if strings.Contains(line, "esc(") {
+			// Concatenated innerHTML spans multiple lines; ensure esc( appears
+			// on the same assignment chunk below.
+			continue
+		}
+		// Multi-line assignments: look ahead within the same statement for esc(.
+		rest := strings.Join(strings.Split(appJS, "\n")[i:], "\n")
+		end := strings.Index(rest, ";")
+		if end < 0 || !strings.Contains(rest[:end], "esc(") {
+			t.Errorf("app.js:%d innerHTML assignment without esc(): %s", i+1, trimmed)
+		}
+	}
+
+	// No inline event handlers or javascript: URLs in app.js.
+	for _, bad := range []string{"javascript:", "document.write(", "eval("} {
+		if strings.Contains(appJS, bad) {
+			t.Errorf("app.js contains %q", bad)
+		}
+	}
+	// API shapes used by app.js stay in sync with the design contract.
+	for _, want := range []string{"/api/search?limit=", "/api/complete?line=", "/api/cast", "data-copy-target", "data-results"} {
+		if !strings.Contains(appJS, want) {
+			t.Errorf("app.js missing %q", want)
+		}
+	}
+	if !strings.Contains(appJS, "suggestions") || !strings.Contains(appJS, "hits") {
+		t.Errorf("app.js does not reference API response fields")
+	}
+
+	// style.css: dark mode, focus outlines, table overflow, print styles.
+	for _, want := range []string{"prefers-color-scheme: dark", ":focus-visible", "overflow-x: auto", "@media print", "prefers-reduced-motion"} {
+		if !strings.Contains(styleCSS, want) {
+			t.Errorf("style.css missing %q", want)
+		}
+	}
+	if strings.TrimSpace(webuiCSS) == "" {
+		t.Errorf("webui.css is empty")
+	}
+	for _, want := range []string{".cast-form", ".cast-result"} {
+		if !strings.Contains(webuiCSS, want) {
+			t.Errorf("webui.css missing %q", want)
+		}
+	}
+}
+
+func TestTemplatesNoInlineScriptOrHandlers(t *testing.T) {
+	err := fs.WalkDir(Templates(), ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := fs.ReadFile(Templates(), path)
+		if err != nil {
+			return err
+		}
+		content := string(b)
+		if strings.Contains(content, "onclick=") || strings.Contains(content, "onerror=") || strings.Contains(content, "onsubmit=") {
+			t.Errorf("%s contains an inline event handler", path)
+		}
+		if strings.Contains(content, "javascript:") {
+			t.Errorf("%s contains a javascript: URL", path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk templates: %v", err)
+	}
+}

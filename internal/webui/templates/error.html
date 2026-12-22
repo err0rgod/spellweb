@@ -1,7 +1,7 @@
 {{define "error.html"}}{{template "head" .}}
-<section class="page-head">
+<section class="page-head" role="alert">
   <h1>Something went wrong</h1>
   <p class="lede">{{.Error}}</p>
-  <p><a href="/">Back to search</a></p>
+  <p><a href="/">Back to search</a> <span class="muted">or</span> <a href="/tools">browse tools</a></p>
 </section>
 {{template "foot" .}}{{end}}

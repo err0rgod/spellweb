@@ -2,7 +2,11 @@
 {{$d := .Data}}{{$e := $d.Entry}}
 <section class="page-head">
   <p class="crumbs"><a href="/tools">Tools</a> / <a href="/tools/{{$d.Tool.ID}}">{{$d.ToolName}}</a> / {{if $e.Path}}{{join $e.Path " "}}{{else}}root{{end}}</p>
-  <h1><code class="command-title">{{cmdline $e $d.ToolName}}</code></h1>
+  <div class="command-title-row">
+    <h1><code id="command-title" class="command-title">{{cmdline $e $d.ToolName}}</code></h1>
+    <button type="button" class="copy-button" data-copy-target="#command-title" hidden>Copy command</button>
+  </div>
+  <noscript><p class="copy-fallback muted">Select the command above to copy it.</p></noscript>
   <p class="lede">{{$e.Summary}}</p>
   <div class="tool-meta">
     <span class="badge badge-tool"><a href="/tools/{{$d.Tool.ID}}">{{$d.ToolName}}</a></span>
@@ -41,7 +45,7 @@
     <h2>Arguments <span class="count">{{len $e.Args}}</span></h2>
     <div class="table-wrap">
     <table>
-      <thead><tr><th>Name</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+      <thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Required</th><th scope="col">Description</th></tr></thead>
       <tbody>
         {{range $e.Args}}
         <tr>
@@ -63,11 +67,11 @@
     <input class="flag-filter" type="search" placeholder="Filter flags by name or description" aria-label="Filter flags" data-filter-target="#flag-table">
     <div class="table-wrap" id="flag-table">
     <table>
-      <thead><tr><th>Flag</th><th>Short</th><th>Type</th><th>Description</th></tr></thead>
+      <thead><tr><th scope="col">Flag</th><th scope="col">Short</th><th scope="col">Type</th><th scope="col">Description</th></tr></thead>
       <tbody>
         {{range $e.Flags}}
-        <tr data-filter-row>
-          <td><code>{{flagToken .}}</code>{{if .Global}} <span class="badge">global</span>{{end}}{{if .Required}} <span class="badge badge-danger">required</span>{{end}}</td>
+        <tr data-filter-row id="flag-{{.Name}}">
+          <td><a class="flag-anchor" href="#flag-{{.Name}}" aria-label="Permalink to flag {{flagToken .}}">#</a> <code>{{flagToken .}}</code>{{if .Global}} <span class="badge">global</span>{{end}}{{if .Required}} <span class="badge badge-danger">required</span>{{end}}</td>
           <td>{{if .Short}}<code>-{{.Short}}</code>{{else}}<span class="muted">-</span>{{end}}</td>
           <td>{{if .Type}}{{.Type}}{{else}}<span class="muted">bool</span>{{end}}{{if .Repeatable}} <span class="muted">(repeatable)</span>{{end}}</td>
           <td>{{.Description}}{{if .Default}} <span class="muted">(default: {{.Default}})</span>{{end}}</td>

@@ -1,0 +1,33 @@
+{{define "head"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/webui.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="/">Spell</a>
+  <form class="header-search" action="/" method="get" role="search">
+    <input type="search" name="q" value="{{.Query}}" placeholder="What do you want to do?" aria-label="Search commands" autocomplete="off" spellcheck="false" data-suggest>
+    <button type="submit">Search</button>
+  </form>
+  <nav class="site-nav">
+    <a href="/" class="{{if eq .Active "home"}}active{{end}}">Search</a>
+    <a href="/tools" class="{{if eq .Active "tools"}}active{{end}}">Tools</a>
+  </nav>
+</header>
+<main class="site-main">
+{{end}}
+
+{{define "foot"}}
+</main>
+<footer class="site-footer">
+  <p>Deterministic and offline lookup. Every command shown here comes from the spellbook packs installed on this server.</p>
+</footer>
+<script src="/static/app.js" defer></script>
+</body>
+</html>
+{{end}}

@@ -1,0 +1,112 @@
+{{define "command.html"}}{{template "head" .}}
+{{$d := .Data}}{{$e := $d.Entry}}
+<section class="page-head">
+  <p class="crumbs"><a href="/tools">Tools</a> / <a href="/tools/{{$d.Tool.ID}}">{{$d.ToolName}}</a> / {{if $e.Path}}{{join $e.Path " "}}{{else}}root{{end}}</p>
+  <h1><code class="command-title">{{cmdline $e $d.ToolName}}</code></h1>
+  <p class="lede">{{$e.Summary}}</p>
+  <div class="tool-meta">
+    <span class="badge badge-tool"><a href="/tools/{{$d.Tool.ID}}">{{$d.ToolName}}</a></span>
+    {{if $e.Synopsis}}<span>synopsis: <code>{{$e.Synopsis}}</code></span>{{end}}
+    {{if risk $e.RiskHints}}<span class="badge badge-danger">destructive</span>{{end}}
+    <span class="badge">entry {{$e.ID}}</span>
+  </div>
+</section>
+
+<div class="anatomy">
+  <section class="anatomy-block">
+    <h2>Command anatomy</h2>
+    <p class="anatomy-command"><span class="tok tok-tool">{{$d.ToolName}}</span>{{range $e.Path}} <span class="tok tok-sub">{{.}}</span>{{end}}</p>
+    <dl class="anatomy-legend">
+      <dt><span class="tok tok-tool">tool</span></dt><dd>The binary to run: <code>{{$d.ToolName}}</code>{{if $d.Tool.Aliases}} (aliases: {{join $d.Tool.Aliases ", "}}){{end}}</dd>
+      {{if $e.Path}}<dt><span class="tok tok-sub">command path</span></dt><dd>{{join $e.Path " "}} selects the operation inside {{$d.ToolName}}</dd>{{end}}
+      {{if $e.Flags}}<dt><span class="tok tok-flag">flags</span></dt><dd>{{$d.FlagCount}} options below change how it behaves</dd>{{end}}
+      {{if $e.Args}}<dt><span class="tok tok-arg">arguments</span></dt><dd>{{$d.ArgCount}} positional values below tell it what to act on</dd>{{end}}
+    </dl>
+    {{if $e.Usage}}
+    <h3>Usage</h3>
+    <pre class="usage">{{range $e.Usage}}{{.}}
+{{end}}</pre>
+    {{end}}
+  </section>
+
+  {{if $e.Explanation}}
+  <section class="anatomy-block">
+    <h2>About</h2>
+    <p class="explanation">{{$e.Explanation}}</p>
+  </section>
+  {{end}}
+
+  {{if $e.Args}}
+  <section class="anatomy-block">
+    <h2>Arguments <span class="count">{{len $e.Args}}</span></h2>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+      <tbody>
+        {{range $e.Args}}
+        <tr>
+          <td><code>{{.Name}}{{if .Variadic}}...{{end}}</code></td>
+          <td>{{if .Type}}{{.Type}}{{else}}<span class="muted">value</span>{{end}}</td>
+          <td>{{if .Required}}yes{{else}}<span class="muted">no</span>{{end}}</td>
+          <td>{{.Description}}{{if .Default}} <span class="muted">(default: {{.Default}})</span>{{end}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    </div>
+  </section>
+  {{end}}
+
+  {{if $e.Flags}}
+  <section class="anatomy-block">
+    <h2>Flags <span class="count">{{len $e.Flags}}</span></h2>
+    <input class="flag-filter" type="search" placeholder="Filter flags by name or description" aria-label="Filter flags" data-filter-target="#flag-table">
+    <div class="table-wrap" id="flag-table">
+    <table>
+      <thead><tr><th>Flag</th><th>Short</th><th>Type</th><th>Description</th></tr></thead>
+      <tbody>
+        {{range $e.Flags}}
+        <tr data-filter-row>
+          <td><code>{{flagToken .}}</code>{{if .Global}} <span class="badge">global</span>{{end}}{{if .Required}} <span class="badge badge-danger">required</span>{{end}}</td>
+          <td>{{if .Short}}<code>-{{.Short}}</code>{{else}}<span class="muted">-</span>{{end}}</td>
+          <td>{{if .Type}}{{.Type}}{{else}}<span class="muted">bool</span>{{end}}{{if .Repeatable}} <span class="muted">(repeatable)</span>{{end}}</td>
+          <td>{{.Description}}{{if .Default}} <span class="muted">(default: {{.Default}})</span>{{end}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    </div>
+  </section>
+  {{end}}
+
+  {{if $e.Examples}}
+  <section class="anatomy-block">
+    <h2>Examples</h2>
+    {{range $e.Examples}}
+    <figure class="example">
+      {{if .Description}}<figcaption>{{.Description}}</figcaption>{{end}}
+      <pre><code>{{.Command}}</code></pre>
+    </figure>
+    {{end}}
+  </section>
+  {{end}}
+
+  {{if $d.Related}}
+  <section class="anatomy-block">
+    <h2>Related commands</h2>
+    <ul class="related-list">
+      {{range $d.Related}}
+      <li><a href="/command/{{.Entry.ID}}"><code>{{cmdline .Entry .ToolName}}</code></a> <span>{{.Entry.Summary}}</span></li>
+      {{end}}
+    </ul>
+  </section>
+  {{end}}
+
+  {{if $e.SourceRef}}
+  <section class="anatomy-block">
+    <h2>Source</h2>
+    <p class="source-ref">{{$e.SourceRef}}{{if $d.Tool.SourceRef}} from {{$d.Tool.SourceRef}}{{end}}{{if $d.Tool.Version}} ({{$d.Tool.Version}}){{end}}</p>
+  </section>
+  {{end}}
+</div>
+{{template "foot" .}}{{end}}

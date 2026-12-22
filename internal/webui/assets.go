@@ -1,0 +1,50 @@
+// Package webui owns the embedded templates and static assets for spellweb.
+// The server package provides the data (through Handler) and mounts the
+// rendered pages and static files.
+package webui
+
+import (
+	"embed"
+	"io/fs"
+)
+
+// assets holds the HTML templates under templates/ and the static files
+// (style.css, webui.css, app.js) under static/. The server package parses
+// templates and serves static files from here.
+//
+//go:embed templates/*.html static/*
+var assets embed.FS
+
+// Templates returns the filesystem containing templates/*.html.
+func Templates() fs.FS {
+	sub, err := fs.Sub(assets, "templates")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}
+
+// Static returns the filesystem containing the static assets.
+func Static() fs.FS {
+	sub, err := fs.Sub(assets, "static")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}
+
+// Accessible reports whether the embedded assets include every expected file.
+// It is used by tests to catch a missing embed pattern at build time.
+func Accessible() error {
+	required := []string{
+		"templates/layout.html", "templates/home.html", "templates/tools.html",
+		"templates/tool.html", "templates/command.html", "templates/error.html",
+		"static/style.css", "static/webui.css", "static/app.js",
+	}
+	for _, name := range required {
+		if _, err := fs.Stat(assets, name); err != nil {
+			return err
+		}
+	}
+	return nil
+}

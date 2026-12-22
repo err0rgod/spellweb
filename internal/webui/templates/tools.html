@@ -1,0 +1,22 @@
+{{define "tools.html"}}{{template "head" .}}
+<section class="page-head">
+  <h1>Tools</h1>
+  <p class="lede">Every tool installed on this server. Open a tool to browse its commands, flags, and examples.</p>
+</section>
+<div class="tool-grid">
+  {{range .Tools}}
+  <a class="tool-card" href="/tools/{{.ID}}">
+    <div class="tool-card-head">
+      <span class="tool-name">{{.Name}}</span>
+      {{if eq .Name .ID}}{{else}}<span class="tool-alias">{{.ID}}</span>{{end}}
+      <span class="tool-count">{{.EntryCount}} commands</span>
+    </div>
+    <p class="tool-summary">{{.Summary}}</p>
+    <div class="tool-meta">
+      {{if .Version}}<span>version {{.Version}}</span>{{end}}
+      {{if .Aliases}}<span>aliases: {{join .Aliases ", "}}</span>{{end}}
+    </div>
+  </a>
+  {{end}}
+</div>
+{{template "foot" .}}{{end}}

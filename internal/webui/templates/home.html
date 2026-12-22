@@ -1,0 +1,49 @@
+{{define "home.html"}}{{template "head" .}}
+{{$d := .Data}}
+<section class="hero">
+  <h1>What do you want to do?</h1>
+  <p class="lede">Search {{$d.CommandCount}} commands and {{$d.FlagCount}} flags across {{$d.ToolCount}} terminal tools.</p>
+  <form class="hero-search" action="/" method="get" role="search">
+    <input type="search" name="q" value="{{.Query}}" placeholder="Try: undo last commit, deploy to cloudflare pages, list s3 buckets" aria-label="Search commands" autocomplete="off" spellcheck="false" data-suggest autofocus>
+    <button type="submit">Search</button>
+    <ul class="suggest-list" data-suggest-list hidden></ul>
+  </form>
+  <div class="examples">
+    <span>Examples:</span>
+    {{range $d.ExampleQueries}}<a href="/?q={{.}}">{{.}}</a>{{end}}
+  </div>
+  {{if $d.CastEnabled}}
+  <form class="cast-form" data-cast-form>
+    <input type="text" name="goal" placeholder="Describe a goal for the cast agent, for example: undo my last commit" aria-label="Cast goal" autocomplete="off">
+    <button type="submit">Ask cast</button>
+  </form>
+  <div class="cast-result" data-cast-result hidden></div>
+  <p class="auth-banner">Cast proposals are validated against the spellbook; review every command before running it.</p>
+  {{end}}
+</section>
+
+<section class="results" data-results data-query="{{.Query}}" hidden>
+  <h2>Results</h2>
+  <ol class="result-list" data-result-list></ol>
+  <p class="empty" data-result-empty hidden>No commands matched that search. Try different words.</p>
+</section>
+
+<section class="tools-overview">
+  <h2>Browse tools</h2>
+  <div class="tool-grid">
+    {{range $d.ToolCards}}
+    <a class="tool-card" href="/tools/{{.Tool.ID}}">
+      <div class="tool-card-head">
+        <span class="tool-name">{{.Tool.Name}}</span>
+        {{if eq .Tool.Name .Tool.ID}}{{else}}<span class="tool-alias">{{.Tool.ID}}</span>{{end}}
+        <span class="tool-count">{{.Tool.EntryCount}} commands</span>
+      </div>
+      <p class="tool-summary">{{.Tool.Summary}}</p>
+      <div class="tool-sample">
+        {{range .Sample}}<code>{{.PathString}}</code>{{end}}
+      </div>
+    </a>
+    {{end}}
+  </div>
+</section>
+{{template "foot" .}}{{end}}

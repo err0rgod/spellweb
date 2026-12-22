@@ -1,8 +1,12 @@
 // Spellweb client script: fetches search results and token-aware completion
 // from the server API and renders them with safe DOM APIs. No external calls.
+// Progressive enhancement only: every page works without JavaScript, and
+// this file never assigns unescaped server strings to innerHTML.
 (function () {
   'use strict';
 
+  // esc escapes a value for safe insertion into an HTML string. Every dynamic
+  // fragment passed to innerHTML below goes through this helper.
   function esc(text) {
     var div = document.createElement('div');
     div.textContent = text == null ? '' : String(text);
@@ -18,25 +22,43 @@
     };
   }
 
+  // safeHref only allows same-origin absolute paths, never protocol-relative
+  // URLs or script URLs supplied by the server.
+  function safeHref(url, fallback) {
+    if (typeof url === 'string' && url.charAt(0) === '/' && url.charAt(1) !== '/') {
+      return url;
+    }
+    return fallback;
+  }
+
   // Home page search: ask the server for results and render them.
   var resultsEl = document.querySelector('[data-results]');
   var resultList = document.querySelector('[data-result-list]');
   var resultEmpty = document.querySelector('[data-result-empty]');
+  var resultLoading = document.querySelector('[data-result-loading]');
   var initialQuery = resultsEl ? (resultsEl.getAttribute('data-query') || '') : '';
+  var searchSeq = 0;
+
+  function setResultsState(state) {
+    if (resultLoading) resultLoading.hidden = state !== 'loading';
+    if (resultEmpty) resultEmpty.hidden = state !== 'empty';
+  }
 
   function renderResults(hits) {
     if (!resultList) return;
     resultList.innerHTML = '';
     if (!hits || hits.length === 0) {
-      if (resultEmpty) resultEmpty.hidden = false;
+      setResultsState('empty');
       return;
     }
-    if (resultEmpty) resultEmpty.hidden = true;
+    setResultsState('done');
     hits.forEach(function (h) {
       var li = document.createElement('li');
       var a = document.createElement('a');
-      a.href = h.url || ('/command/' + encodeURIComponent(h.entry_id));
-      a.innerHTML = '<span class="r-tool">' + esc(h.tool_name || h.tool) + '</span><span class="r-cmd">' + esc(h.command || h.entry_id) + '</span>';
+      var fallback = '/command/' + encodeURIComponent(h.entry_id || '');
+      a.href = safeHref(h.url, fallback);
+      a.innerHTML = '<span class="r-tool">' + esc(h.tool_name || h.tool) + '</span>' +
+        '<span class="r-cmd">' + esc(h.command || h.entry_id) + '</span>';
       var p = document.createElement('div');
       p.className = 'r-summary';
       p.textContent = h.summary || '';
@@ -51,12 +73,24 @@
     query = (query || '').trim();
     if (!query) { resultsEl.hidden = true; return; }
     resultsEl.hidden = false;
+    if (resultEmpty) resultEmpty.textContent = 'No commands matched that search. Try different words.';
+    if (resultList) resultList.innerHTML = '';
+    setResultsState('loading');
+    var seq = ++searchSeq;
     fetch('/api/search?limit=20&q=' + encodeURIComponent(query), { headers: { 'Accept': 'application/json' } })
       .then(function (r) { if (!r.ok) throw new Error('search failed'); return r.json(); })
-      .then(function (data) { renderResults(data.hits || []); })
+      .then(function (data) {
+        if (seq !== searchSeq) return;
+        renderResults(data.hits || []);
+      })
       .catch(function () {
+        if (seq !== searchSeq) return;
         if (resultList) resultList.innerHTML = '';
-        if (resultEmpty) { resultEmpty.textContent = 'Search is unavailable right now.'; resultEmpty.hidden = false; }
+        if (resultEmpty) {
+          resultEmpty.textContent = 'Search is unavailable right now.';
+          resultEmpty.hidden = false;
+        }
+        if (resultLoading) resultLoading.hidden = true;
       });
   }
 
@@ -69,9 +103,18 @@
 
   function closeSuggest() {
     if (activeList) activeList.hidden = true;
+    if (activeInput) activeInput.setAttribute('aria-expanded', 'false');
     activeInput = null;
     activeList = null;
     activeIndex = -1;
+  }
+
+  function highlight(list, index) {
+    if (!list) return;
+    var children = list.children;
+    for (var i = 0; i < children.length; i++) {
+      children[i].classList.toggle('active', i === index);
+    }
   }
 
   function pickSuggestion(input, item) {
@@ -82,6 +125,7 @@
     var start = cursor - prefix.length;
     var rest = input.value.slice(cursor);
     if (rest.length > 0 && !/^\s/.test(rest)) {
+      // Replace the remainder of the current token.
       var tail = /^\S*/.exec(rest)[0];
       rest = rest.slice(tail.length);
     }
@@ -94,34 +138,60 @@
     input.focus();
   }
 
+  function renderSuggest(input, list, items) {
+    list.innerHTML = '';
+    if (!items || items.length === 0) {
+      list.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    activeInput = input;
+    activeList = list;
+    activeIndex = -1;
+    items.forEach(function (item, idx) {
+      var li = document.createElement('li');
+      li.setAttribute('role', 'option');
+      li.setAttribute('data-index', String(idx));
+      li.innerHTML = '<span class="s-text">' + esc(item.display || item.text) + '</span>' +
+        (item.description ? '<span class="s-desc">' + esc(item.description) + '</span>' : '');
+      li.addEventListener('mousedown', function (ev) { ev.preventDefault(); pickSuggestion(input, item); });
+      list.appendChild(li);
+    });
+    list._items = items;
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+  }
+
   document.querySelectorAll('[data-suggest]').forEach(function (input) {
     var form = input.closest('form');
     var list = form ? form.querySelector('[data-suggest-list]') : null;
     if (!list) return;
+    list.setAttribute('role', 'listbox');
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-expanded', 'false');
     var requestSeq = 0;
     var fetchSuggestions = debounce(function () {
       var cursor = input.selectionStart == null ? input.value.length : input.selectionStart;
       var line = input.value;
       var seq = ++requestSeq;
+      if (line.trim() === '') { closeSuggest(); return; }
       fetch('/api/complete?line=' + encodeURIComponent(line) + '&cursor=' + encodeURIComponent(cursor), { headers: { 'Accept': 'application/json' } })
         .then(function (r) { if (!r.ok) throw new Error('complete failed'); return r.json(); })
         .then(function (data) {
           if (seq !== requestSeq) return;
           var items = data.suggestions || [];
-          if (items.length === 0) { if (activeInput === input) closeSuggest(); return; }
-          list.innerHTML = '';
-          activeInput = input;
-          activeList = list;
-          activeIndex = -1;
-          list._items = items;
-          items.forEach(function (item) {
-            var li = document.createElement('li');
-            li.innerHTML = '<span class="s-text">' + esc(item.display || item.text) + '</span>' +
-              (item.description ? '<span class="s-desc">' + esc(item.description) + '</span>' : '');
-            li.addEventListener('mousedown', function (ev) { ev.preventDefault(); pickSuggestion(input, item); });
-            list.appendChild(li);
-          });
-          list.hidden = false;
+          // Only show suggestions when they complete the token under the cursor,
+          // not when the line ends with whitespace after a complete command.
+          if (items.length > 0) {
+            var cursorNow = input.selectionStart == null ? input.value.length : input.selectionStart;
+            if (input.value.slice(0, cursorNow).trim() !== '' ||
+                items.some(function (it) { return it.append !== ''; })) {
+              renderSuggest(input, list, items);
+              return;
+            }
+          }
+          if (activeInput === input) closeSuggest();
         })
         .catch(function () { if (activeInput === input) closeSuggest(); });
     }, 90);
@@ -132,21 +202,21 @@
       if (ev.key === 'Escape') { closeSuggest(); return; }
       if (!activeList || activeList.hidden) return;
       var items = activeList._items || [];
-      var children = activeList.children;
+      if (items.length === 0) return;
       if (ev.key === 'ArrowDown') {
         ev.preventDefault();
         activeIndex = (activeIndex + 1) % items.length;
+        highlight(activeList, activeIndex);
       } else if (ev.key === 'ArrowUp') {
         ev.preventDefault();
         activeIndex = (activeIndex - 1 + items.length) % items.length;
+        highlight(activeList, activeIndex);
       } else if (ev.key === 'Tab' || (ev.key === 'Enter' && activeIndex >= 0)) {
-        if (items.length > 0) { ev.preventDefault(); pickSuggestion(input, items[activeIndex >= 0 ? activeIndex : 0]); }
-        return;
+        ev.preventDefault();
+        pickSuggestion(input, items[activeIndex >= 0 ? activeIndex : 0]);
       } else if (ev.key === 'Enter') {
         closeSuggest();
-        return;
       }
-      for (var i = 0; i < children.length; i++) children[i].classList.toggle('active', i === activeIndex);
     });
     input.addEventListener('blur', function () {
       setTimeout(function () { if (activeInput === input) closeSuggest(); }, 120);
@@ -162,6 +232,49 @@
       var needle = input.value.trim().toLowerCase();
       rows.forEach(function (row) {
         row.hidden = needle !== '' && row.textContent.toLowerCase().indexOf(needle) === -1;
+      });
+    });
+  });
+
+  // Copy-to-clipboard button on command pages (progressive enhancement).
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      var area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.setAttribute('aria-hidden', 'true');
+      area.style.position = 'fixed';
+      area.style.top = '0';
+      area.style.left = '-9999px';
+      document.body.appendChild(area);
+      area.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+      document.body.removeChild(area);
+      if (ok) { resolve(); } else { reject(new Error('copy failed')); }
+    });
+  }
+
+  document.querySelectorAll('[data-copy-target]').forEach(function (button) {
+    var target = document.querySelector(button.getAttribute('data-copy-target'));
+    if (!target) return;
+    var label = button.textContent;
+    var resetTimer = null;
+    button.hidden = false;
+    button.addEventListener('click', function () {
+      var text = (target.textContent || '').trim();
+      if (!text) return;
+      copyText(text).then(function () {
+        button.textContent = 'Copied';
+        if (resetTimer) clearTimeout(resetTimer);
+        resetTimer = setTimeout(function () { button.textContent = label; resetTimer = null; }, 1600);
+      }).catch(function () {
+        button.textContent = 'Copy failed';
+        if (resetTimer) clearTimeout(resetTimer);
+        resetTimer = setTimeout(function () { button.textContent = label; resetTimer = null; }, 2000);
       });
     });
   });
@@ -203,6 +316,12 @@
             why.textContent = step.explanation || '';
             box.appendChild(argv);
             box.appendChild(why);
+            if (step.entry_id) {
+              var link = document.createElement('a');
+              link.href = '/command/' + encodeURIComponent(step.entry_id);
+              link.textContent = 'Open command reference';
+              box.appendChild(link);
+            }
             if (step.destructive) {
               var warn = document.createElement('div');
               warn.className = 'note';
@@ -211,6 +330,12 @@
             }
             out.appendChild(box);
           });
+          if (data.note) {
+            var note = document.createElement('p');
+            note.className = 'note';
+            note.textContent = data.note;
+            out.appendChild(note);
+          }
         })
         .catch(function (err) {
           out.textContent = 'Cast failed: ' + err.message;

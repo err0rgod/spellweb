@@ -3,6 +3,7 @@
   <h1>Tools</h1>
   <p class="lede">Every tool installed on this server. Open a tool to browse its commands, flags, and examples.</p>
 </section>
+{{if .Tools}}
 <div class="tool-grid">
   {{range .Tools}}
   <a class="tool-card" href="/tools/{{.ID}}">
@@ -19,4 +20,7 @@
   </a>
   {{end}}
 </div>
+{{else}}
+<p class="empty">No tools are installed on this server yet.</p>
+{{end}}
 {{template "foot" .}}{{end}}

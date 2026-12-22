@@ -3,29 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
 <title>{{.Title}}</title>
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/webui.css">
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
   <a class="brand" href="/">Spell</a>
   <form class="header-search" action="/" method="get" role="search">
     <input type="search" name="q" value="{{.Query}}" placeholder="What do you want to do?" aria-label="Search commands" autocomplete="off" spellcheck="false" data-suggest>
     <button type="submit">Search</button>
   </form>
-  <nav class="site-nav">
-    <a href="/" class="{{if eq .Active "home"}}active{{end}}">Search</a>
-    <a href="/tools" class="{{if eq .Active "tools"}}active{{end}}">Tools</a>
+  <nav class="site-nav" aria-label="Primary">
+    <a href="/"{{if eq .Active "home"}} class="active" aria-current="page"{{end}}>Search</a>
+    <a href="/tools"{{if eq .Active "tools"}} class="active" aria-current="page"{{end}}>Tools</a>
   </nav>
 </header>
-<main class="site-main">
+<main id="main" class="site-main" tabindex="-1">
 {{end}}
 
 {{define "foot"}}
 </main>
 <footer class="site-footer">
   <p>Deterministic and offline lookup. Every command shown here comes from the spellbook packs installed on this server.</p>
+  <p>Open source companion to <a href="https://github.com/err0rgod/spell" rel="noopener noreferrer">err0rgod/spell</a>.</p>
 </footer>
 <script src="/static/app.js" defer></script>
 </body>

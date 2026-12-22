@@ -1,0 +1,12 @@
+# Server binaries and local data
+/spellweb
+/spellweb.exe
+/spellweb-data/
+*.db
+*.test
+*.out
+coverage.*
+
+# Local tool downloads and scratch space
+/.toolbin/
+/tmp/

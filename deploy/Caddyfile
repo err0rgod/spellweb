@@ -1,0 +1,73 @@
+# Caddyfile alternative to deploy/nginx.conf.
+#
+# Caddy obtains and renews TLS certificates automatically for a public host
+# name, so there is no separate certbot step. The request_body directive
+# requires Caddy 2.10 or newer; on older versions remove the request_body
+# blocks and rely on the server's own 64 KiB body limit.
+#
+# Install:
+#   sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
+#   sudo editor /etc/caddy/Caddyfile   # set the host name
+#   sudo systemctl reload caddy
+#
+# Assumes spellweb listens on 127.0.0.1:8080.
+#
+# Each route is a mutually exclusive handle block so the three request body
+# limits do not collide. The server sets its own security headers
+# (X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Cache-Control);
+# Caddy adds HSTS, CSP, and Permissions-Policy and hides the Server banner.
+
+(spellweb_proxy) {
+    reverse_proxy 127.0.0.1:8080 {
+        transport http {
+            dial_timeout 5s
+            response_header_timeout 90s
+        }
+    }
+}
+
+spellweb.example.com {
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "no-referrer"
+        Permissions-Policy "geolocation=(), microphone=(), camera=()"
+        -Server
+    }
+
+    # Cast endpoints: body cap 64 KiB matching the server, longer timeout for
+    # the provider call.
+    @cast path /api/cast /v1/cast
+    handle @cast {
+        request_body {
+            max_size 64KB
+        }
+        import spellweb_proxy
+    }
+
+    # Admin endpoints accept only small JSON bodies.
+    @admin path /admin/*
+    handle @admin {
+        request_body {
+            max_size 8KB
+        }
+        import spellweb_proxy
+    }
+
+    # Everything else: web app, static assets, JSON API, health check.
+    handle {
+        request_body {
+            max_size 16KB
+        }
+        import spellweb_proxy
+    }
+
+    log {
+        output file /var/log/caddy/spellweb.access.log
+        format json
+    }
+}

@@ -1,0 +1,143 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GOFLAGS: -mod=readonly
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build
+        run: go build ./...
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+  race:
+    name: Race detector (ubuntu-latest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Test with race detector
+        run: go test -race ./...
+
+  format:
+    name: gofmt and YAML syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Check gofmt
+        run: test -z "$(gofmt -l .)"
+
+      - name: Validate workflow and compose YAML
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import sys
+          try:
+              import yaml
+          except ImportError:
+              print("PyYAML is not available; skipping YAML parse check")
+              sys.exit(0)
+          bad = False
+          paths = sorted(pathlib.Path(".github/workflows").glob("*.yml"))
+          paths += [pathlib.Path("docker-compose.yml")]
+          for path in paths:
+              try:
+                  with path.open("r", encoding="utf-8") as fh:
+                      yaml.safe_load(fh)
+                  print("ok:", path)
+              except Exception as exc:
+                  bad = True
+                  print("invalid:", path, exc, file=sys.stderr)
+          sys.exit(1 if bad else 0)
+          PY
+
+  docker:
+    name: Docker build (no push)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for the server entrypoint
+        id: check
+        run: |
+          if [ -d cmd/spellweb ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "cmd/spellweb is not present yet; skipping the container build" >&2
+          fi
+
+      - name: Set up Docker Buildx
+        if: steps.check.outputs.present == 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        if: steps.check.outputs.present == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: spellweb:ci
+          cache-from: type=gha,scope=ci
+          cache-to: type=gha,mode=max,scope=ci
+
+      - name: Smoke test the image
+        if: steps.check.outputs.present == 'true'
+        run: |
+          set -eu
+          docker run -d --name spellweb-ci -p 127.0.0.1:18080:8080 spellweb:ci
+          ok=0
+          for i in $(seq 1 60); do
+            if curl -fsS --max-time 2 http://127.0.0.1:18080/healthz >/dev/null 2>&1; then
+              ok=1
+              break
+            fi
+            sleep 1
+          done
+          docker logs spellweb-ci || true
+          docker rm -f spellweb-ci >/dev/null 2>&1 || true
+          if [ "$ok" != "1" ]; then
+            echo "spellweb container did not become healthy" >&2
+            exit 1
+          fi
+          echo "spellweb container is healthy"

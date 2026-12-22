@@ -1,0 +1,60 @@
+# Docker Compose deployment for spellweb.
+#
+# Usage:
+#   cp .env.example .env        # then edit secrets and settings
+#   docker compose up -d --build
+#   docker compose ps
+#   curl -fsS http://127.0.0.1:8080/healthz
+#
+# The image exposes spellweb on 0.0.0.0:8080 inside the container. The port is
+# published on the loopback interface only; put nginx (deploy/nginx.conf) or
+# Caddy (deploy/Caddyfile) in front for TLS termination. See docs/deploy.md.
+#
+# Security notes:
+# - The container runs as the non-root user "spell" (uid 10001).
+# - The root filesystem is read-only; only the /data volume and a small tmpfs
+#   at /tmp are writable.
+# - All capabilities are dropped and privilege escalation is disabled.
+# - The SQLite database and installed spell packs live in the named volume
+#   "spellweb-data" mounted at /data.
+
+name: spellweb
+
+services:
+  spellweb:
+    build:
+      context: .
+      args:
+        # Optional: pin a different spell CLI release (see docs/deploy.md).
+        SPELL_VERSION: ${SPELL_VERSION:-v1.0.2}
+    image: spellweb:local
+    env_file:
+      - .env
+    ports:
+      # Loopback only: TLS is terminated by nginx or Caddy on the same host.
+      # Change to "8080:8080" only if a firewall or upstream proxy protects it.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - spellweb-data:/data
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  spellweb-data:

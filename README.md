@@ -22,5 +22,6 @@ go run ./cmd/spellweb
 
 ## Status
 
-Under construction. The HTTP contract is frozen in `docs/design.md`; the
-server, web UI, and deployment assets are being built in parallel branches.
+Live at https://spell.nirbhay.me. The HTTP contract is frozen in
+`docs/design.md`; the server, web UI, deployment assets, and the PowerShell
+predictive completion support are implemented and released.

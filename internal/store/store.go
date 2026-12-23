@@ -267,7 +267,7 @@ func (s *Store) ListTokens() ([]Token, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, name, token_hash, created_at, revoked_at, daily_casts, per_min, last_used_at FROM tokens ORDER BY created_at DESC, id DESC`)
+		`SELECT id, name, token_hash, created_at, revoked_at, daily_casts, per_min, last_used_at FROM tokens ORDER BY created_at DESC, rowid DESC`)
 	if err != nil {
 		return nil, fmt.Errorf("store: list tokens: %w", err)
 	}

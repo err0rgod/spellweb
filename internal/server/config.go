@@ -20,7 +20,7 @@ const (
 	DefaultSpellBin          = "spell"
 	DefaultPacks             = "git,curl,gh,docker"
 	DefaultLLMBaseURL        = "https://tokenharbor.ai/v1"
-	DefaultLLMModel          = "deepseek-v4.1-flash-1214"
+	DefaultLLMModel          = "deepseek-v4.1-flash:free"
 	DefaultDailyCasts        = 50
 	DefaultPerMin            = 6
 	DefaultGlobalMaxInflight = 4

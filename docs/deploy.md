@@ -143,7 +143,7 @@ semantics and the samples in `.env.example` and
 | `SPELL_PACKS_DIR` | spell default | Where installed packs live. `/data/packs` in the container. |
 | `TOKENHARBOR_API_KEY` | empty | Server-held provider key. Cast is disabled when empty. Never exposed to clients. |
 | `SPELL_LLM_BASE_URL` | `https://tokenharbor.ai/v1` | OpenAI-compatible endpoint used for cast. |
-| `SPELL_LLM_MODEL` | `deepseek-v4.1-flash-1214` | Model used for cast; the server passes it to the provider. |
+| `SPELL_LLM_MODEL` | `deepseek-v4.1-flash:free` | Model used for cast; the server passes it to the provider. |
 | `SPELLWEB_DEFAULT_DAILY_CASTS` | `50` | Default daily quota for new tokens. |
 | `SPELLWEB_DEFAULT_PER_MIN` | `6` | Default per-minute limit for new tokens. |
 | `SPELLWEB_GLOBAL_MAX_INFLIGHT` | `4` | Concurrent cast requests across the server. |

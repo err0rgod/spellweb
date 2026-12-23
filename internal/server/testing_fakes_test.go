@@ -179,7 +179,7 @@ func fixture() *fakeSpell {
 		},
 		Note:      "validated",
 		Retrieved: 1,
-		Model:     "deepseek-v4.1-flash-1214",
+		Model:     "deepseek-v4.1-flash:free",
 	}
 	return f
 }

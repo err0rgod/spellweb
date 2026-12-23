@@ -121,7 +121,7 @@ Only SHA-256 hashes of tokens are stored. Tokens are generated from
 | `SPELLWEB_PACKS` | `git,curl,gh,docker` | pack IDs ensured at startup |
 | `TOKENHARBOR_API_KEY` | empty | provider key for cast (cast disabled when empty) |
 | `SPELL_LLM_BASE_URL` | `https://tokenharbor.ai/v1` | OpenAI-compatible endpoint |
-| `SPELL_LLM_MODEL` | `deepseek-v4.1-flash-1214` | model used for cast |
+| `SPELL_LLM_MODEL` | `deepseek-v4.1-flash:free` | model used for cast |
 | `SPELLWEB_DEFAULT_DAILY_CASTS` | `50` | default per-token daily quota |
 | `SPELLWEB_DEFAULT_PER_MIN` | `6` | default per-token per-minute limit |
 | `SPELLWEB_GLOBAL_MAX_INFLIGHT` | `4` | concurrent cast requests |

@@ -18,6 +18,10 @@ import (
 	"spellweb/internal/server"
 )
 
+// version is the server version string. Release builds override it with
+// -ldflags "-X main.version=<tag>".
+var version = "dev"
+
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintf(os.Stderr, "spellweb: %v\n", err)
@@ -29,7 +33,7 @@ func run() error {
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 	if *showVersion {
-		fmt.Println("spellweb dev")
+		fmt.Println("spellweb " + version)
 		return nil
 	}
 	logger := log.New(os.Stderr, "spellweb ", log.LstdFlags|log.LUTC)

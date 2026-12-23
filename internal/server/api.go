@@ -416,7 +416,7 @@ func (s *Server) writeLookupError(w http.ResponseWriter, r *http.Request, err er
 // SPELLWEB_WEB_CAST=1, rate limited per IP, and capped globally per UTC day.
 func (s *Server) handleAPICast(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
-	ip := remoteIP(r)
+	ip := s.clientIP(r)
 	if !s.cfg.WebCast {
 		writeError(w, http.StatusForbidden, "web cast is disabled on this server")
 		return

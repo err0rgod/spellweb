@@ -96,7 +96,7 @@ func (s *Server) loggingMiddleware(next http.Handler) http.Handler {
 		if status == 0 {
 			status = http.StatusOK
 		}
-		s.logger.Printf("%s %s %d %dB %s ip=%s", r.Method, r.URL.Path, status, rec.bytes, time.Since(start).Round(time.Millisecond), remoteIP(r))
+		s.logger.Printf("%s %s %d %dB %s ip=%s", r.Method, r.URL.Path, status, rec.bytes, time.Since(start).Round(time.Millisecond), s.clientIP(r))
 	})
 }
 

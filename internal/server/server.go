@@ -226,7 +226,7 @@ func (e *providerError) Error() string { return e.Detail }
 // the messages to the provider, and audits the attempt.
 func (s *Server) handleV1Cast(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
-	ip := remoteIP(r)
+	ip := s.clientIP(r)
 
 	plaintext, ok := bearerToken(r)
 	if !ok {

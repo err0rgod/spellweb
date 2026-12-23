@@ -3,6 +3,7 @@ package server
 import (
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -100,13 +101,47 @@ func (l *rateLimiter) allowIP(ip string, perMin int) bool {
 	return l.allow(l.ipMap, ip, perMin)
 }
 
-// remoteIP extracts the client IP from a request's RemoteAddr. It does not
-// trust forwarding headers, which are trivially spoofed without a trusted
-// proxy configuration.
-func remoteIP(r *http.Request) string {
+// clientIP returns the client IP for r, honoring forwarding headers only when
+// the server is configured to run behind a loopback reverse proxy.
+func (s *Server) clientIP(r *http.Request) string {
+	return remoteIP(r, s.cfg.TrustProxy)
+}
+
+// remoteIP extracts the client IP from a request's RemoteAddr. Forwarding
+// headers are only trusted when trustProxy is true and the direct peer is a
+// loopback address, so a public reverse proxy on the same host can pass the
+// real client address without allowing arbitrary spoofing from remote peers.
+func remoteIP(r *http.Request, trustProxy bool) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
+	}
+	if trustProxy && isLoopbackHost(host) {
+		if v := strings.TrimSpace(r.Header.Get("X-Real-IP")); v != "" {
+			if ip := net.ParseIP(v); ip != nil {
+				return ip.String()
+			}
+		}
+		if v := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); v != "" {
+			if ip := net.ParseIP(v); ip != nil {
+				return ip.String()
+			}
+		}
+		if raw := r.Header.Get("X-Forwarded-For"); raw != "" {
+			first := strings.TrimSpace(strings.Split(raw, ",")[0])
+			if ip := net.ParseIP(first); ip != nil {
+				return ip.String()
+			}
+		}
 	}
 	return host
+}
+
+// isLoopbackHost reports whether host names a loopback address.
+func isLoopbackHost(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

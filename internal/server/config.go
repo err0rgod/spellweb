@@ -70,6 +70,10 @@ type Config struct {
 	GlobalMaxInflight int
 	// WebCast enables POST /api/cast when true (SPELLWEB_WEB_CAST=1).
 	WebCast bool
+	// TrustProxy makes the server use the X-Real-IP or X-Forwarded-For
+	// header from a loopback reverse proxy (SPELLWEB_TRUST_PROXY=1) for
+	// client IP attribution and per-IP rate limits.
+	TrustProxy bool
 	// WebDailyCap is the global daily cap for web casts
 	// (SPELLWEB_WEB_DAILY_CAP).
 	WebDailyCap int
@@ -156,6 +160,7 @@ func LoadConfigFrom(getenv func(string) string) (Config, error) {
 		return Config{}, perr
 	}
 	cfg.WebCast = parseBoolFlag(getenv("SPELLWEB_WEB_CAST"))
+	cfg.TrustProxy = parseBoolFlag(getenv("SPELLWEB_TRUST_PROXY"))
 	return cfg, nil
 }
 

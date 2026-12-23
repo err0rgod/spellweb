@@ -272,7 +272,7 @@ func TestToolPageAndFilters(t *testing.T) {
 	if !strings.Contains(html, "git commit") || strings.Contains(html, "/command/git:log") {
 		t.Fatalf("q=amend filter wrong:\n%s", html)
 	}
-	if !strings.Contains(html, "Showing 1 of 1 matching commands.") {
+	if !strings.Contains(html, "Showing 1 of 1 matching commands (3 total).") {
 		t.Fatalf("expected filtered count line, logs=%s", env.logs.String())
 	}
 	// Filter by group.

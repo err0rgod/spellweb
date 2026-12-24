@@ -25,3 +25,9 @@ go run ./cmd/spellweb
 Live at https://spell.nirbhay.me. The HTTP contract is frozen in
 `docs/design.md`; the server, web UI, deployment assets, and the PowerShell
 predictive completion support are implemented and released.
+
+`POST /api/cast` serves both the web cast form and the default hosted `spell
+cast` CLI call. Anonymous requests require `SPELLWEB_WEB_CAST=1` and share the
+per-IP limit and global daily cap. Requests with a spellweb bearer token are
+authenticated and use per-token quotas even when anonymous web cast is
+disabled.

@@ -3,14 +3,11 @@
 The hosted companion server for the [spell](https://github.com/err0rgod/spell)
 CLI: a web app for browsing the spellbook, a cast proxy that keeps the LLM
 provider key on the server, and the security layer (tokens, quotas, rate
-limits, audit log).
+limits, audit log). It is open source under the MIT license.
 
 `spellweb` treats the `spell` binary as the single source of truth for
 spellbook data: search, completion, tool browsing, and cast all come from the
 CLI's JSON output. Provider credentials never leave the server.
-
-See [docs/design.md](docs/design.md) for the architecture, the HTTP contract,
-the required `spell` JSON surface, and the security requirements.
 
 ## Quick start
 
@@ -38,5 +35,38 @@ primary model fails with a retryable provider error, reporting the model that
 actually answered. Retryable failures are 429, other non-2xx statuses except
 401/403, timeouts, transport errors, invalid JSON, no choices, and empty
 content. Setting the fallback empty (in `Config`) or equal to `SPELL_LLM_MODEL`
-disables the extra attempt. See [SECURITY.md](SECURITY.md) for reporting
-vulnerabilities privately.
+disables the extra attempt.
+
+Operational monitoring is available at `GET /admin/stats` (admin bearer token
+required, 404 when disabled), alongside `GET /admin/audit`. It reports the
+UTC day, anonymous web casts, cast limits, token counts, and audit
+success/failure counts without exposing secrets. See
+[docs/operations.md](docs/operations.md#hosted-cast-operations-monitoring-and-cost)
+for health checks, tuning `SPELLWEB_WEB_DAILY_CAP`,
+`SPELLWEB_GLOBAL_MAX_INFLIGHT`, and `SPELLWEB_WEB_CAST`, provider-side spend
+limits, fallback configuration, and per-token CLI quotas.
+
+## Security
+
+- Provider keys and admin tokens stay on the server and are never committed or
+  returned in API responses or logs.
+- Anonymous cast is disabled unless `SPELLWEB_WEB_CAST=1`; authenticated casts
+  use per-token rate limits and daily quotas.
+- Set a provider-side spend limit in the TokenHarbor dashboard as an external
+  manual step; spellweb caps request counts, not provider currency.
+- Report vulnerabilities privately through GitHub Security Advisories as
+  described in [SECURITY.md](SECURITY.md). Do not open public issues and never
+  include real tokens or API keys in reports.
+
+## Documentation
+
+- [docs/design.md](docs/design.md): architecture, HTTP contract, required
+  `spell` JSON surface, and security requirements.
+- [docs/deploy.md](docs/deploy.md): Docker Compose and systemd deployment, TLS,
+  environment variables, backups, and upgrades.
+- [docs/operations.md](docs/operations.md): hosted cast monitoring, cost
+  controls, fallback model, and token quotas.
+- [CONTRIBUTING.md](CONTRIBUTING.md): development workflow, plain ASCII rules,
+  formatting, tests, and pull requests.
+- [SECURITY.md](SECURITY.md): private vulnerability reporting.
+- [LICENSE](LICENSE): MIT license.

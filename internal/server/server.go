@@ -173,6 +173,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /admin/tokens", s.adminAuth(s.handleAdminListTokens))
 	mux.HandleFunc("DELETE /admin/tokens/{id}", s.adminAuth(s.handleAdminRevokeToken))
 	mux.HandleFunc("GET /admin/audit", s.adminAuth(s.handleAdminAudit))
+	mux.HandleFunc("GET /admin/stats", s.adminAuth(s.handleAdminStats))
 
 	mux.HandleFunc("GET /", s.handleHome)
 	mux.HandleFunc("GET /tools", s.handleToolsPage)

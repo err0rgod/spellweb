@@ -102,6 +102,7 @@ CREATE TABLE IF NOT EXISTS audit (
 	remote_ip TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_audit_token_id ON audit(token_id);
+CREATE INDEX IF NOT EXISTS idx_audit_ts ON audit(ts);
 CREATE TABLE IF NOT EXISTS web_casts (
 	day TEXT PRIMARY KEY,
 	count INTEGER NOT NULL DEFAULT 0
@@ -386,6 +387,76 @@ func (s *Store) IncrementWebCast(day string, cap int) (bool, int, error) {
 		return false, 0, fmt.Errorf("store: commit web casts: %w", err)
 	}
 	return true, count + 1, nil
+}
+
+// WebCastCount returns the stored global web cast count for day (UTC
+// YYYY-MM-DD). A day without casts returns 0. An invalid day returns
+// ErrInvalidInput.
+func (s *Store) WebCastCount(day string) (int, error) {
+	if _, _, err := dayRange(day); err != nil {
+		return 0, err
+	}
+	day = strings.TrimSpace(day)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var count int
+	err := s.db.QueryRowContext(ctx, `SELECT count FROM web_casts WHERE day = ?`, day).Scan(&count)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("store: read web casts: %w", err)
+	}
+	return count, nil
+}
+
+// TokenCounts returns the total, active, and revoked token counts. A token is
+// active when revoked_at is NULL.
+func (s *Store) TokenCounts() (total, active, revoked int, err error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	row := s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*),
+		        COALESCE(SUM(CASE WHEN revoked_at IS NULL THEN 1 ELSE 0 END), 0),
+		        COALESCE(SUM(CASE WHEN revoked_at IS NOT NULL THEN 1 ELSE 0 END), 0)
+		 FROM tokens`)
+	if err := row.Scan(&total, &active, &revoked); err != nil {
+		return 0, 0, 0, fmt.Errorf("store: count tokens: %w", err)
+	}
+	return total, active, revoked, nil
+}
+
+// AuditCounts returns the number of successful (2xx) and failed (all other
+// statuses) audit rows recorded on day in UTC (YYYY-MM-DD). Audit timestamps
+// are stored as UTC RFC3339Nano strings, so the day range compares the leading
+// YYYY-MM-DD prefix. An invalid day returns ErrInvalidInput.
+func (s *Store) AuditCounts(day string) (ok, failed int, err error) {
+	start, end, err := dayRange(day)
+	if err != nil {
+		return 0, 0, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	row := s.db.QueryRowContext(ctx,
+		`SELECT COALESCE(SUM(CASE WHEN status >= 200 AND status < 300 THEN 1 ELSE 0 END), 0),
+		        COALESCE(SUM(CASE WHEN status < 200 OR status >= 300 THEN 1 ELSE 0 END), 0)
+		 FROM audit
+		 WHERE ts >= ? AND ts < ?`, start, end)
+	if err := row.Scan(&ok, &failed); err != nil {
+		return 0, 0, fmt.Errorf("store: count audit: %w", err)
+	}
+	return ok, failed, nil
+}
+
+// dayRange validates a UTC YYYY-MM-DD day and returns the inclusive start and
+// exclusive next-day strings used to bound timestamp range queries.
+func dayRange(day string) (start, end string, err error) {
+	day = strings.TrimSpace(day)
+	t, parseErr := time.Parse("2006-01-02", day)
+	if parseErr != nil || t.Format("2006-01-02") != day {
+		return "", "", fmt.Errorf("%w: day must be YYYY-MM-DD", ErrInvalidInput)
+	}
+	return day, t.AddDate(0, 0, 1).Format("2006-01-02"), nil
 }
 
 // DecrementWebCast refunds one web cast for day when the counter is positive.

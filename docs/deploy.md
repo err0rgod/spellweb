@@ -157,6 +157,16 @@ The container image also sets `HOME=/home/spell`, `XDG_CACHE_HOME=/data/cache`,
 The systemd unit sets `HOME`, `XDG_CACHE_HOME`, and `XDG_CONFIG_HOME` to
 `/var/lib/spellweb` paths.
 
+## Monitoring and cost controls
+
+Use `GET /admin/stats` with the admin bearer token for current UTC day
+counters, cast caps, token counts, and audit success/failure counts, and
+`GET /admin/audit` for recent audit rows. Tune `SPELLWEB_WEB_CAST`,
+`SPELLWEB_WEB_DAILY_CAP`, and `SPELLWEB_GLOBAL_MAX_INFLIGHT`, set a
+provider-side spend limit in the TokenHarbor dashboard, and issue per-token
+quotas through `POST /admin/tokens` as described in
+[operations.md](operations.md#hosted-cast-operations-monitoring-and-cost).
+
 ## Generating an admin token
 
 The admin token is any high-entropy string shared between the server

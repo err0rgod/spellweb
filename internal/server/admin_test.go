@@ -20,6 +20,7 @@ func TestAdminRoutesDisabledWithoutToken(t *testing.T) {
 		{"GET", "/admin/tokens", nil},
 		{"DELETE", "/admin/tokens/tok_x", nil},
 		{"GET", "/admin/audit", nil},
+		{"GET", "/admin/stats", nil},
 	}
 	for _, tc := range cases {
 		res := env.do(tc.method, tc.path, tc.body, bearer("admin-test-token-123456"))

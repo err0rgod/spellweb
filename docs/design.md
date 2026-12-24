@@ -95,6 +95,12 @@ routes return 404 or 403 when the admin token is not configured):
 - `GET /admin/tokens` -> list without token hashes.
 - `DELETE /admin/tokens/{id}` -> revoke.
 - `GET /admin/audit?limit=100&token_id=` -> recent audit rows.
+- `GET /admin/stats` -> current UTC day operational snapshot:
+  `{"day": "YYYY-MM-DD", "web_casts_today": n, "web_daily_cap": n,
+  "global_max_inflight": n, "tokens_total": n, "tokens_active": n,
+  "tokens_revoked": n, "audit_today_ok": n, "audit_today_failed": n}`.
+  Audit rows count as ok when their status is 2xx and failed otherwise.
+  See `docs/operations.md` for monitoring and cost guidance.
 
 ## Storage
 

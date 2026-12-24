@@ -1,0 +1,61 @@
+name: Bug report
+description: Report a problem with spellweb
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not report security vulnerabilities here. Use GitHub Security
+        Advisories as described in SECURITY.md. Never include real tokens,
+        admin tokens, or provider API keys in this issue.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the observed behavior and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include commands, requests, or configuration needed to reproduce.
+      placeholder: |
+        1. Start spellweb with ...
+        2. Send request ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: spellweb version
+      description: Output of `spellweb -version` or the container image tag.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, architecture, deployment method, and spell CLI version.
+      placeholder: "Linux amd64, systemd, spell v1.0.2"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or responses
+      description: Redact tokens, API keys, authorization headers, and personal data.
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I have redacted all secrets from this report.
+          required: true
+        - label: This is not a security vulnerability report.
+          required: true

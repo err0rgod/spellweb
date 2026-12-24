@@ -147,8 +147,8 @@ semantics and the samples in `.env.example` and
 | `SPELLWEB_DEFAULT_DAILY_CASTS` | `50` | Default daily quota for new tokens. |
 | `SPELLWEB_DEFAULT_PER_MIN` | `6` | Default per-minute limit for new tokens. |
 | `SPELLWEB_GLOBAL_MAX_INFLIGHT` | `4` | Concurrent cast requests across the server. |
-| `SPELLWEB_WEB_CAST` | empty | Set `1` to enable `POST /api/cast` (web cast form). |
-| `SPELLWEB_WEB_DAILY_CAP` | `200` | Global daily cap for web cast when enabled. |
+| `SPELLWEB_WEB_CAST` | empty | Set `1` to enable anonymous `POST /api/cast` (web and hosted CLI cast). Token-authenticated `/api/cast` still works when off. |
+| `SPELLWEB_WEB_DAILY_CAP` | `200` | Global daily cap for anonymous web cast when enabled. |
 | `SPELL_VERSION` | `v1.0.2` | Compose build argument only: spell CLI release embedded in the image. |
 
 The container image also sets `HOME=/home/spell`, `XDG_CACHE_HOME=/data/cache`,

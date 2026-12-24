@@ -57,8 +57,12 @@ Public, unauthenticated:
 - `GET /api/tool/{tool}` -> tool page payload `{tool: ToolInfo, groups: [...], entries: [...]}`; 404 when unknown.
 - `GET /api/command/{id}` -> full entry object plus `tool_name`; 404 when unknown.
 - `POST /api/cast` with `{"goal": "..."}` -> same shape as `spell cast --json`.
-  Protected by per-IP rate limit and a global daily cap. Disabled with 403
-  unless `SPELLWEB_WEB_CAST=1`.
+  Anonymous requests are protected by a per-IP rate limit and a global daily
+  cap, and are disabled with 403 unless `SPELLWEB_WEB_CAST=1`. Requests with
+  `Authorization: Bearer <spellweb token>` are authenticated, use the token's
+  per-minute rate limit and daily quota, and work even when
+  `SPELLWEB_WEB_CAST` is off. This is the default endpoint for hosted
+  `spell cast`.
 
 Authenticated cast proxy for CLI clients:
 

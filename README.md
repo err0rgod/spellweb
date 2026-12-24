@@ -29,13 +29,15 @@ per-IP limit and global daily cap. Requests with a spellweb bearer token are
 authenticated and use per-token quotas even when anonymous web cast is
 disabled.
 
-Hosted `POST /v1/cast` keeps the provider key on the server and retries once
-with `SPELL_LLM_FALLBACK_MODEL` (default `deepseek-v4-flash:free`) when the
-primary model fails with a retryable provider error, reporting the model that
-actually answered. Retryable failures are 429, other non-2xx statuses except
-401/403, timeouts, transport errors, invalid JSON, no choices, and empty
-content. Setting the fallback empty (in `Config`) or equal to `SPELL_LLM_MODEL`
-disables the extra attempt.
+Hosted casts keep the provider key on the server and retry once with
+`SPELL_LLM_FALLBACK_MODEL` (default `deepseek-v4-flash:free`) when the primary
+model fails with a retryable provider error, reporting the model that actually
+answered. `/v1/cast` retries directly in the server; `/api/cast` passes the
+fallback variable to the `spell cast` CLI, which performs the same retry and
+reports the actual model. Retryable failures are 429, other non-2xx statuses
+except 401/403, timeouts, transport errors, invalid JSON, no choices, and
+empty content. Setting the fallback empty (in `Config`) or equal to
+`SPELL_LLM_MODEL` disables the extra attempt.
 
 Operational monitoring is available at `GET /admin/stats` (admin bearer token
 required, 404 when disabled), alongside `GET /admin/audit`. It reports the

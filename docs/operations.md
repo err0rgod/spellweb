@@ -117,7 +117,7 @@ spellweb` or `docker compose up -d`. Environment values are read at startup.
 ### Provider-side spend limit
 
 Server counters bound request volume, not provider tokens or currency, and a
-single `/v1/cast` call can make up to two provider attempts when fallback is
+single hosted cast call can make up to two provider attempts when fallback is
 enabled. As a defense-in-depth manual step, sign in to the TokenHarbor
 dashboard and set a spend or credit limit on the provider account/key used by
 `TOKENHARBOR_API_KEY`. spellweb code and its admin API cannot set this limit;
@@ -136,7 +136,9 @@ The fallback is skipped when it is empty in config or equal to the primary
 model. Each attempt is bounded by the provider timeout (30 seconds by default)
 and the request context, so a call can consume up to two provider attempts.
 For `/api/cast`, the server passes the fallback variable to the `spell cast`
-child environment and the CLI reports the model in its JSON result.
+child environment; the CLI applies the same retry behavior in direct mode and
+reports the actual model in its JSON result. Keep `spell` on the server
+current so this behavior is available on both hosted cast endpoints.
 
 ### Per-token quotas for CLI clients
 

@@ -267,11 +267,22 @@ func (s *Server) handleAPISearch(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"query": "", "hits": []APISearchHit{}})
 		return
 	}
-	toolNames := s.toolNameMap(r.Context())
-	hits, err := s.runner.Search(r.Context(), s.cfg.QueryTimeout, q, limit, tool)
+	hits, err := s.searchHits(r.Context(), q, limit, tool)
 	if err != nil {
 		s.spellError(w, r, err)
 		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"query": q, "hits": hits})
+}
+
+// searchHits runs a spell search and converts the raw hits into the shared
+// APISearchHit shape used by both the JSON API and the server-rendered home
+// page fallback.
+func (s *Server) searchHits(ctx context.Context, q string, limit int, tool string) ([]APISearchHit, error) {
+	toolNames := s.toolNameMap(ctx)
+	hits, err := s.runner.Search(ctx, s.cfg.QueryTimeout, q, limit, tool)
+	if err != nil {
+		return nil, err
 	}
 	out := make([]APISearchHit, 0, len(hits))
 	for _, h := range hits {
@@ -301,7 +312,7 @@ func (s *Server) handleAPISearch(w http.ResponseWriter, r *http.Request) {
 			URL:      "/command/" + url.PathEscape(h.EntryID),
 		})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"query": q, "hits": out})
+	return out, nil
 }
 
 // handleAPIComplete serves GET /api/complete?line=&cursor=.

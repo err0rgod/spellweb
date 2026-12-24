@@ -2,58 +2,46 @@
 {{$d := .Data}}
 <section class="hero">
   <h1>What do you want to do?</h1>
-  <p class="lede">Search {{$d.CommandCount}} commands and {{$d.FlagCount}} flags across {{$d.ToolCount}} terminal tools.</p>
-  <form class="hero-search" action="/" method="get" role="search">
-    <input type="search" name="q" value="{{.Query}}" placeholder="Try: undo last commit, deploy to cloudflare pages, list s3 buckets" aria-label="Search commands" autocomplete="off" spellcheck="false" data-suggest autofocus>
-    <button type="submit">Search</button>
+  <p class="lede">Ask in plain language. Get a command validated against the spellbook.</p>
+  <form class="ask-form" action="/" method="get" role="search"{{if $d.CastEnabled}} data-cast-form{{else}} data-search-form{{end}}>
+    <input type="search" name="q" value="{{.Query}}" placeholder="undo last commit" aria-label="What do you want to do?" autocomplete="off" spellcheck="false" data-suggest autofocus>
+    <button type="submit">Ask</button>
     <ul class="suggest-list" data-suggest-list hidden></ul>
   </form>
-  <div class="examples">
-    <span>Examples:</span>
-    {{range $d.ExampleQueries}}<a href="/?q={{.}}">{{.}}</a>{{end}}
-  </div>
   {{if $d.CastEnabled}}
-  <form class="cast-form" data-cast-form>
-    <input type="text" name="goal" placeholder="Describe a goal for the cast agent, for example: undo my last commit" aria-label="Cast goal" autocomplete="off">
-    <button type="submit">Ask cast</button>
-  </form>
-  <div class="cast-result" data-cast-result hidden></div>
-  <p class="auth-banner">Cast proposals are validated against the spellbook; review every command before running it.</p>
-  <noscript><p class="auth-banner">Cast needs JavaScript enabled in your browser.</p></noscript>
+  <div class="answer" data-cast-result hidden aria-live="polite"></div>
+  <p class="hint">Answers are validated against the spellbook. Review every command before running it.</p>
+  <noscript><p class="hint">Asking needs JavaScript. Without it, this box runs a plain search.</p></noscript>
   {{end}}
 </section>
 
-<noscript>
-  <p class="empty">Live search needs JavaScript. Browse <a href="/tools">all tools</a> instead, or run <code>spell "your query"</code> in a terminal.</p>
-</noscript>
-
-<section class="results" data-results data-query="{{.Query}}" aria-live="polite" hidden>
-  <h2>Results</h2>
-  <p class="empty" data-result-loading hidden>Searching...</p>
+{{if or $d.Queried (not $d.CastEnabled)}}
+<section class="results" data-results aria-label="Search results"{{if not $d.Queried}} hidden{{end}}>
+  <h2>Matching commands</h2>
+  <p class="note" data-result-loading hidden>Searching...</p>
+  {{if and $d.Queried $d.SearchFailed}}
+  <p class="note" data-result-empty>Search is unavailable right now.</p>
   <ol class="result-list" data-result-list></ol>
-  <p class="empty" data-result-empty hidden>No commands matched that search. Try different words.</p>
-</section>
-
-<section class="tools-overview">
-  <h2>Browse tools</h2>
-  {{if $d.ToolCards}}
-  <div class="tool-grid">
-    {{range $d.ToolCards}}
-    <a class="tool-card" href="/tools/{{.Tool.ID}}">
-      <div class="tool-card-head">
-        <span class="tool-name">{{.Tool.Name}}</span>
-        {{if eq .Tool.Name .Tool.ID}}{{else}}<span class="tool-alias">{{.Tool.ID}}</span>{{end}}
-        <span class="tool-count">{{.Tool.EntryCount}} commands</span>
-      </div>
-      <p class="tool-summary">{{.Tool.Summary}}</p>
-      <div class="tool-sample">
-        {{range .Sample}}<code>{{.PathString}}</code>{{end}}
-      </div>
-    </a>
-    {{end}}
-  </div>
   {{else}}
-  <p class="empty">No tools are installed on this server yet.</p>
+  <ol class="result-list" data-result-list>
+    {{range $d.Hits}}
+    <li><a href="{{.URL}}"><span class="r-tool">{{.ToolName}}</span> <span class="r-cmd">{{.Command}}</span></a><div class="r-summary">{{.Summary}}</div></li>
+    {{end}}
+  </ol>
+  <p class="note" data-result-empty{{if or (not $d.Queried) $d.Hits}} hidden{{end}}>No commands matched that search. Try different words.</p>
   {{end}}
 </section>
+{{end}}
+
+<details class="install">
+  <summary>Install the CLI</summary>
+  <div class="install-row">
+    <code id="install-unix">curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh</code>
+    <button type="button" class="copy-button" data-copy-target="#install-unix" hidden>Copy</button>
+  </div>
+  <div class="install-row">
+    <code id="install-win">irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex</code>
+    <button type="button" class="copy-button" data-copy-target="#install-win" hidden>Copy</button>
+  </div>
+</details>
 {{template "foot" .}}{{end}}

@@ -1,17 +1,9 @@
-// Spellweb client script: fetches search results and token-aware completion
-// from the server API and renders them with safe DOM APIs. No external calls.
-// Progressive enhancement only: every page works without JavaScript, and
-// this file never assigns unescaped server strings to innerHTML.
+// Spell web client script: progressive enhancement for the ask box, search
+// fallback, token-aware completion, flag filtering, and copy buttons. Every
+// page works without JavaScript. Dynamic content is built with DOM APIs and
+// textContent only; server data is never assigned to innerHTML.
 (function () {
   'use strict';
-
-  // esc escapes a value for safe insertion into an HTML string. Every dynamic
-  // fragment passed to innerHTML below goes through this helper.
-  function esc(text) {
-    var div = document.createElement('div');
-    div.textContent = text == null ? '' : String(text);
-    return div.innerHTML;
-  }
 
   function debounce(fn, delay) {
     var timer = null;
@@ -31,39 +23,121 @@
     return fallback;
   }
 
-  // Home page search: ask the server for results and render them.
+  // el builds an element with text content and optional children.
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  // copyText writes text to the clipboard with a textarea fallback.
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      var area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.setAttribute('aria-hidden', 'true');
+      area.style.position = 'fixed';
+      area.style.top = '0';
+      area.style.left = '-9999px';
+      document.body.appendChild(area);
+      area.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+      document.body.removeChild(area);
+      if (ok) { resolve(); } else { reject(new Error('copy failed')); }
+    });
+  }
+
+  // makeCopyButton returns a small button that copies the given text.
+  function makeCopyButton(getText) {
+    var button = el('button', 'copy-button', 'Copy');
+    button.type = 'button';
+    var resetTimer = null;
+    button.addEventListener('click', function () {
+      var text = getText();
+      if (!text) return;
+      copyText(text).then(function () {
+        button.textContent = 'Copied';
+        if (resetTimer) clearTimeout(resetTimer);
+        resetTimer = setTimeout(function () { button.textContent = 'Copy'; resetTimer = null; }, 1600);
+      }).catch(function () {
+        button.textContent = 'Copy failed';
+        if (resetTimer) clearTimeout(resetTimer);
+        resetTimer = setTimeout(function () { button.textContent = 'Copy'; resetTimer = null; }, 2000);
+      });
+    });
+    return button;
+  }
+
+  // Copy buttons declared in server-rendered markup via data-copy-target.
+  document.querySelectorAll('[data-copy-target]').forEach(function (button) {
+    var target = document.querySelector(button.getAttribute('data-copy-target'));
+    if (!target) return;
+    var label = button.textContent;
+    var resetTimer = null;
+    button.hidden = false;
+    button.addEventListener('click', function () {
+      var text = (target.textContent || '').trim();
+      if (!text) return;
+      copyText(text).then(function () {
+        button.textContent = 'Copied';
+        if (resetTimer) clearTimeout(resetTimer);
+        resetTimer = setTimeout(function () { button.textContent = label; resetTimer = null; }, 1600);
+      }).catch(function () {
+        button.textContent = 'Copy failed';
+        if (resetTimer) clearTimeout(resetTimer);
+        resetTimer = setTimeout(function () { button.textContent = label; resetTimer = null; }, 2000);
+      });
+    });
+  });
+
+  // Flag table filter on command pages.
+  document.querySelectorAll('[data-filter-target]').forEach(function (input) {
+    var target = document.querySelector(input.getAttribute('data-filter-target'));
+    if (!target) return;
+    var rows = Array.prototype.slice.call(target.querySelectorAll('[data-filter-row]'));
+    input.addEventListener('input', function () {
+      var needle = input.value.trim().toLowerCase();
+      rows.forEach(function (row) {
+        row.hidden = needle !== '' && row.textContent.toLowerCase().indexOf(needle) === -1;
+      });
+    });
+  });
+
+  // Search fallback: when cast is disabled, the ask box submits through
+  // GET /api/search?limit=20 and renders ranked links without a page load.
+  var searchForm = document.querySelector('[data-search-form]');
   var resultsEl = document.querySelector('[data-results]');
   var resultList = document.querySelector('[data-result-list]');
   var resultEmpty = document.querySelector('[data-result-empty]');
   var resultLoading = document.querySelector('[data-result-loading]');
-  var initialQuery = resultsEl ? (resultsEl.getAttribute('data-query') || '') : '';
   var searchSeq = 0;
 
-  function setResultsState(state) {
-    if (resultLoading) resultLoading.hidden = state !== 'loading';
-    if (resultEmpty) resultEmpty.hidden = state !== 'empty';
-  }
-
-  function renderResults(hits) {
+  function renderHits(hits) {
     if (!resultList) return;
-    resultList.innerHTML = '';
+    resultList.textContent = '';
     if (!hits || hits.length === 0) {
-      setResultsState('empty');
+      if (resultEmpty) {
+        resultEmpty.textContent = 'No commands matched that search. Try different words.';
+        resultEmpty.hidden = false;
+      }
       return;
     }
-    setResultsState('done');
+    if (resultEmpty) resultEmpty.hidden = true;
     hits.forEach(function (h) {
       var li = document.createElement('li');
-      var a = document.createElement('a');
-      var fallback = '/command/' + encodeURIComponent(h.entry_id || '');
-      a.href = safeHref(h.url, fallback);
-      a.innerHTML = '<span class="r-tool">' + esc(h.tool_name || h.tool) + '</span>' +
-        '<span class="r-cmd">' + esc(h.command || h.entry_id) + '</span>';
-      var p = document.createElement('div');
-      p.className = 'r-summary';
-      p.textContent = h.summary || '';
+      var a = el('a', null, null);
+      a.href = safeHref(h.url, '/command/' + encodeURIComponent(h.entry_id || ''));
+      a.appendChild(el('span', 'r-tool', h.tool_name || h.tool || ''));
+      a.appendChild(document.createTextNode(' '));
+      a.appendChild(el('span', 'r-cmd', h.command || h.entry_id || ''));
       li.appendChild(a);
-      li.appendChild(p);
+      li.appendChild(el('div', 'r-summary', h.summary || ''));
       resultList.appendChild(li);
     });
   }
@@ -73,28 +147,101 @@
     query = (query || '').trim();
     if (!query) { resultsEl.hidden = true; return; }
     resultsEl.hidden = false;
-    if (resultEmpty) resultEmpty.textContent = 'No commands matched that search. Try different words.';
-    if (resultList) resultList.innerHTML = '';
-    setResultsState('loading');
+    if (resultList) resultList.textContent = '';
+    if (resultEmpty) resultEmpty.hidden = true;
+    if (resultLoading) resultLoading.hidden = false;
     var seq = ++searchSeq;
     fetch('/api/search?limit=20&q=' + encodeURIComponent(query), { headers: { 'Accept': 'application/json' } })
       .then(function (r) { if (!r.ok) throw new Error('search failed'); return r.json(); })
       .then(function (data) {
         if (seq !== searchSeq) return;
-        renderResults(data.hits || []);
+        if (resultLoading) resultLoading.hidden = true;
+        renderHits(data.hits || []);
       })
       .catch(function () {
         if (seq !== searchSeq) return;
-        if (resultList) resultList.innerHTML = '';
+        if (resultLoading) resultLoading.hidden = true;
+        if (resultList) resultList.textContent = '';
         if (resultEmpty) {
           resultEmpty.textContent = 'Search is unavailable right now.';
           resultEmpty.hidden = false;
         }
-        if (resultLoading) resultLoading.hidden = true;
       });
   }
 
-  if (resultsEl && initialQuery.trim() !== '') runSearch(initialQuery);
+  if (searchForm) {
+    searchForm.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var input = searchForm.querySelector('input[name="q"]');
+      if (input) runSearch(input.value);
+    });
+  }
+
+  // Cast ask box: when the server enables cast, submitting the same box asks
+  // the grounded cast agent through POST /api/cast and renders validated
+  // command steps with copy buttons and warnings.
+  var castForm = document.querySelector('[data-cast-form]');
+  if (castForm) {
+    castForm.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var input = castForm.querySelector('input[name="q"]');
+      var out = document.querySelector('[data-cast-result]');
+      if (!input || !out) return;
+      var goal = input.value.trim();
+      if (!goal) return;
+      out.hidden = false;
+      out.textContent = '';
+      out.appendChild(el('p', 'note', 'Asking...'));
+      fetch('/api/cast', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ goal: goal })
+      })
+        .then(function (r) {
+          return r.json().then(function (body) {
+            if (!r.ok) throw new Error(body.error || ('HTTP ' + r.status));
+            return body;
+          });
+        })
+        .then(function (data) {
+          out.textContent = '';
+          if (!data.proposals || data.proposals.length === 0) {
+            out.appendChild(el('p', 'note', data.note || 'No command was proposed for that. Try rephrasing.'));
+            return;
+          }
+          data.proposals.forEach(function (step) {
+            var argv = (step.argv || []).join(' ');
+            var box = el('div', 'step' + (step.destructive ? ' destructive' : ''), null);
+            var row = el('div', 'step-cmd', null);
+            row.appendChild(el('code', null, '$ ' + argv));
+            row.appendChild(makeCopyButton(function () { return argv; }));
+            box.appendChild(row);
+            if (step.explanation) {
+              box.appendChild(el('p', 'step-why', step.explanation));
+            }
+            if (/<[^>]*>/.test(argv)) {
+              box.appendChild(el('p', 'warn warn-placeholder', 'This command has a placeholder like <name>. Replace it with a real value before running.'));
+            }
+            if (step.destructive) {
+              box.appendChild(el('p', 'warn warn-destructive', 'Destructive command. Review carefully before running.'));
+            }
+            if (step.entry_id) {
+              var link = el('a', 'step-ref', 'Command reference');
+              link.href = safeHref('/command/' + encodeURIComponent(step.entry_id), '#');
+              box.appendChild(link);
+            }
+            out.appendChild(box);
+          });
+          if (data.note) {
+            out.appendChild(el('p', 'note', data.note));
+          }
+        })
+        .catch(function (err) {
+          out.textContent = '';
+          out.appendChild(el('p', 'note', 'Cast failed: ' + err.message));
+        });
+    });
+  }
 
   // Token-aware completion for inputs marked with data-suggest.
   var activeInput = null;
@@ -139,7 +286,7 @@
   }
 
   function renderSuggest(input, list, items) {
-    list.innerHTML = '';
+    list.textContent = '';
     if (!items || items.length === 0) {
       list.hidden = true;
       input.setAttribute('aria-expanded', 'false');
@@ -152,8 +299,8 @@
       var li = document.createElement('li');
       li.setAttribute('role', 'option');
       li.setAttribute('data-index', String(idx));
-      li.innerHTML = '<span class="s-text">' + esc(item.display || item.text) + '</span>' +
-        (item.description ? '<span class="s-desc">' + esc(item.description) + '</span>' : '');
+      li.appendChild(el('span', 's-text', item.display || item.text || ''));
+      if (item.description) li.appendChild(el('span', 's-desc', item.description));
       li.addEventListener('mousedown', function (ev) { ev.preventDefault(); pickSuggestion(input, item); });
       list.appendChild(li);
     });
@@ -222,124 +369,4 @@
       setTimeout(function () { if (activeInput === input) closeSuggest(); }, 120);
     });
   });
-
-  // Flag table filter on command pages.
-  document.querySelectorAll('[data-filter-target]').forEach(function (input) {
-    var target = document.querySelector(input.getAttribute('data-filter-target'));
-    if (!target) return;
-    var rows = Array.prototype.slice.call(target.querySelectorAll('[data-filter-row]'));
-    input.addEventListener('input', function () {
-      var needle = input.value.trim().toLowerCase();
-      rows.forEach(function (row) {
-        row.hidden = needle !== '' && row.textContent.toLowerCase().indexOf(needle) === -1;
-      });
-    });
-  });
-
-  // Copy-to-clipboard button on command pages (progressive enhancement).
-  function copyText(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text);
-    }
-    return new Promise(function (resolve, reject) {
-      var area = document.createElement('textarea');
-      area.value = text;
-      area.setAttribute('readonly', '');
-      area.setAttribute('aria-hidden', 'true');
-      area.style.position = 'fixed';
-      area.style.top = '0';
-      area.style.left = '-9999px';
-      document.body.appendChild(area);
-      area.select();
-      var ok = false;
-      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
-      document.body.removeChild(area);
-      if (ok) { resolve(); } else { reject(new Error('copy failed')); }
-    });
-  }
-
-  document.querySelectorAll('[data-copy-target]').forEach(function (button) {
-    var target = document.querySelector(button.getAttribute('data-copy-target'));
-    if (!target) return;
-    var label = button.textContent;
-    var resetTimer = null;
-    button.hidden = false;
-    button.addEventListener('click', function () {
-      var text = (target.textContent || '').trim();
-      if (!text) return;
-      copyText(text).then(function () {
-        button.textContent = 'Copied';
-        if (resetTimer) clearTimeout(resetTimer);
-        resetTimer = setTimeout(function () { button.textContent = label; resetTimer = null; }, 1600);
-      }).catch(function () {
-        button.textContent = 'Copy failed';
-        if (resetTimer) clearTimeout(resetTimer);
-        resetTimer = setTimeout(function () { button.textContent = label; resetTimer = null; }, 2000);
-      });
-    });
-  });
-
-  // Cast form on the home page (enabled only when the server sets SPELLWEB_WEB_CAST=1).
-  var castForm = document.querySelector('[data-cast-form]');
-  if (castForm) {
-    castForm.addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      var input = castForm.querySelector('input[name="goal"]');
-      var out = document.querySelector('[data-cast-result]');
-      if (!input || !out) return;
-      var goal = input.value.trim();
-      if (!goal) return;
-      out.hidden = false;
-      out.textContent = 'Asking the cast agent...';
-      fetch('/api/cast', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({ goal: goal })
-      })
-        .then(function (r) { return r.json().then(function (body) { if (!r.ok) throw new Error(body.error || ('HTTP ' + r.status)); return body; }); })
-        .then(function (data) {
-          out.textContent = '';
-          if (!data.proposals || data.proposals.length === 0) {
-            var p = document.createElement('p');
-            p.className = 'note';
-            p.textContent = data.note || 'No command was proposed for this goal.';
-            out.appendChild(p);
-            return;
-          }
-          data.proposals.forEach(function (step) {
-            var box = document.createElement('div');
-            box.className = 'step' + (step.destructive ? ' destructive' : '');
-            var argv = document.createElement('div');
-            argv.className = 'argv';
-            argv.textContent = '$ ' + (step.argv || []).join(' ');
-            var why = document.createElement('div');
-            why.textContent = step.explanation || '';
-            box.appendChild(argv);
-            box.appendChild(why);
-            if (step.entry_id) {
-              var link = document.createElement('a');
-              link.href = '/command/' + encodeURIComponent(step.entry_id);
-              link.textContent = 'Open command reference';
-              box.appendChild(link);
-            }
-            if (step.destructive) {
-              var warn = document.createElement('div');
-              warn.className = 'note';
-              warn.textContent = 'Destructive command: review before running.';
-              box.appendChild(warn);
-            }
-            out.appendChild(box);
-          });
-          if (data.note) {
-            var note = document.createElement('p');
-            note.className = 'note';
-            note.textContent = data.note;
-            out.appendChild(note);
-          }
-        })
-        .catch(function (err) {
-          out.textContent = 'Cast failed: ' + err.message;
-        });
-    });
-  }
 })();

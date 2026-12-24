@@ -163,7 +163,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 // renderError renders the error page with the given status.
 func (s *Server) renderError(w http.ResponseWriter, r *http.Request, status int, message string) {
 	s.render(w, r, status, "error.html", pageRender{
-		Title:  "Spell - " + http.StatusText(status),
+		Title:  "spell - " + http.StatusText(status),
 		Active: "",
 		Error:  message,
 	})
@@ -196,33 +196,21 @@ func staticHandler() http.Handler {
 	})
 }
 
-// HomeCard is one tool card on the home page.
-type HomeCard struct {
-	Tool   ToolInfo
-	Sample []SampleEntry
-}
+// homeSearchLimit is the number of matches the home page fallback search
+// renders, mirroring the limit the client-side fallback passes to
+// GET /api/search.
+const homeSearchLimit = 20
 
-// SampleEntry is a sample command path shown on a tool card.
-type SampleEntry struct {
-	PathString string
-}
-
-// HomeData is the home page payload consumed by home.html.
+// HomeData is the home page payload consumed by home.html. The page is a
+// single-purpose ask box: when CastEnabled the client posts to /api/cast,
+// otherwise the same box falls back to deterministic search. When a query
+// arrives as GET /?q=..., the server renders the fallback search results so
+// the page stays useful without JavaScript.
 type HomeData struct {
-	ToolCount      int
-	CommandCount   int
-	FlagCount      int
-	ExampleQueries []string
-	CastEnabled    bool
-	ToolCards      []HomeCard
-}
-
-// homeExampleQueries are static example searches shown on the home page.
-var homeExampleQueries = []string{
-	"undo last commit",
-	"list s3 buckets",
-	"deploy to cloudflare pages",
-	"find large files",
+	CastEnabled  bool
+	Queried      bool
+	SearchFailed bool
+	Hits         []APISearchHit
 }
 
 func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
@@ -237,38 +225,21 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusBadRequest, "Query is too long.")
 		return
 	}
-	ctx := r.Context()
-	tools, err := s.installedTools(ctx)
-	if err != nil {
-		s.logger.Printf("home: list tools: %v", err)
-		s.renderError(w, r, http.StatusServiceUnavailable, "The spellbook is unavailable right now.")
-		return
-	}
-	cache := newDetailCache()
 	data := HomeData{
-		ToolCount:      len(tools),
-		ExampleQueries: homeExampleQueries,
-		CastEnabled:    s.cfg.WebCast && s.cfg.ProviderKey != "",
+		CastEnabled: s.cfg.WebCast && s.cfg.ProviderKey != "",
 	}
-	for _, t := range tools {
-		data.CommandCount += t.Entries
-		card := HomeCard{Tool: t}
-		if detail, err := s.toolDetail(ctx, cache, t.Tool, tools); err == nil {
-			for i := range detail.Entries {
-				if i >= 3 {
-					break
-				}
-				e := detail.Entries[i]
-				card.Sample = append(card.Sample, SampleEntry{PathString: commandLine(displayToolName(t), e.Path)})
-			}
-			for _, e := range detail.Entries {
-				data.FlagCount += len(e.Flags)
-			}
+	if q != "" {
+		data.Queried = true
+		hits, err := s.searchHits(r.Context(), q, homeSearchLimit, "")
+		if err != nil {
+			s.logger.Printf("home: search %q: %v", q, err)
+			data.SearchFailed = true
+		} else {
+			data.Hits = hits
 		}
-		data.ToolCards = append(data.ToolCards, card)
 	}
 	s.render(w, r, http.StatusOK, "home.html", pageRender{
-		Title:  "Spell - search terminal commands",
+		Title:  "spell - ask for a command",
 		Query:  q,
 		Active: "home",
 		Data:   data,
@@ -283,7 +254,7 @@ func (s *Server) handleToolsPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.render(w, r, http.StatusOK, "tools.html", pageRender{
-		Title:  "Spell - tools",
+		Title:  "spell - tools",
 		Active: "tools",
 		Tools:  tools,
 	})
@@ -374,7 +345,7 @@ func (s *Server) handleToolPage(w http.ResponseWriter, r *http.Request) {
 		groups = []ToolGroup{}
 	}
 	s.render(w, r, http.StatusOK, "tool.html", pageRender{
-		Title:  "Spell - " + displayName,
+		Title:  "spell - " + displayName,
 		Query:  filter,
 		Active: "tools",
 		Data: toolPageData{
@@ -450,7 +421,7 @@ func (s *Server) handleCommandPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.render(w, r, http.StatusOK, "command.html", pageRender{
-		Title:  "Spell - " + commandLine(displayToolName(tool), entry.Path),
+		Title:  "spell - " + commandLine(displayToolName(tool), entry.Path),
 		Active: "tools",
 		Data: commandPageData{
 			Entry:     *entry,

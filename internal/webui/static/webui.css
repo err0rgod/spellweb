@@ -1,19 +1,79 @@
-/* Global styles shared by the spellweb pages, loaded after /static/style.css. */
-.cast-form { display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; }
-.cast-form input { flex: 1 1 240px; }
-.cast-result { margin-top: 1rem; }
-.cast-result .step { background: var(--panel, #fff); border: 1px solid var(--line, #ddd); border-radius: 8px; padding: 0.75rem; margin-bottom: 0.5rem; }
-.cast-result .step.destructive { border-color: var(--danger, #a33); }
-.cast-result .argv { font-family: var(--mono, monospace); font-weight: 600; overflow-wrap: anywhere; }
-.cast-result .note { color: var(--muted, #666); margin-top: 0.25rem; }
-.auth-banner { font-size: 0.9rem; color: var(--muted, #666); margin-top: 0.5rem; }
+/* Home page styles: the ask box, cast answer, search results, and the
+   install section. Loaded after /static/style.css. */
 
-/* Home results states (rendered by app.js and the server template). */
-.results { margin-top: 1.5rem; }
+.hero { padding: 0.5rem 0 0; }
+
+.ask-form {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 640px;
+  position: relative;
+  margin-top: 0.4rem;
+}
+.ask-form input { font-size: 1.05rem; padding: 0.65rem 0.8rem; }
+.ask-form button { padding: 0.65rem 1.1rem; }
+
+.answer { margin-top: 1.25rem; max-width: 640px; }
+.answer[hidden] { display: none; }
+
+.answer .step {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.7rem 0.85rem;
+  margin-bottom: 0.6rem;
+}
+.answer .step.destructive { border-color: var(--danger); }
+.answer .step-cmd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.answer .step-cmd code {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.answer .step-why { color: var(--muted); font-size: 0.92rem; margin: 0.35rem 0 0; }
+.answer .warn { font-size: 0.85rem; margin: 0.4rem 0 0; }
+.answer .warn-placeholder { color: var(--accent); }
+.answer .warn-destructive { color: var(--danger); font-weight: 600; }
+.answer .step-ref { display: inline-block; font-size: 0.85rem; margin-top: 0.4rem; }
+
+.results { margin-top: 1.75rem; }
 .results[hidden] { display: none; }
-.results .empty { margin: 0.25rem 0; }
+.results h2 { margin-top: 0; }
+.results .note { margin: 0.25rem 0; }
 
-/* Copy button and flag anchors on command pages. */
+.install {
+  margin-top: 2.5rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+  max-width: 640px;
+}
+.install summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.install summary:hover { color: var(--ink); }
+.install-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.45rem 0.7rem;
+}
+.install-row code { font-size: 0.82rem; overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  .ask-form { flex-direction: column; }
+}
+
 @media print {
-  .cast-form, .cast-result, .auth-banner { display: none !important; }
+  .ask-form, .answer, .install { display: none !important; }
 }

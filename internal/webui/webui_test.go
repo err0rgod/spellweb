@@ -70,24 +70,26 @@ type testGroup struct {
 	Count int
 }
 
-type testToolCard struct {
-	Tool   testToolInfo
-	Groups int
-	Sample []testEntry
-}
-
 type testRelated struct {
 	Entry    testEntry
 	ToolName string
 }
 
+type testHit struct {
+	EntryID  string
+	Tool     string
+	ToolName string
+	Command  string
+	Summary  string
+	Score    float64
+	URL      string
+}
+
 type testHomeData struct {
-	ToolCount      int
-	CommandCount   int
-	FlagCount      int
-	ExampleQueries []string
-	ToolCards      []testToolCard
-	CastEnabled    bool
+	CastEnabled  bool
+	Queried      bool
+	SearchFailed bool
+	Hits         []testHit
 }
 
 type testToolPageData struct {
@@ -295,22 +297,15 @@ func sampleEntry() testEntry {
 
 func safeSearchPage() testPage {
 	return testPage{
-		Title:  "Spell - command companion",
+		Title:  "spell - ask for a command",
 		Query:  "undo last commit",
 		Active: "home",
 		Data: testHomeData{
-			ToolCount:      2,
-			CommandCount:   20,
-			FlagCount:      80,
-			ExampleQueries: []string{"undo last commit", "list s3 buckets"},
-			CastEnabled:    true,
-			ToolCards: []testToolCard{{
-				Tool: sampleTool(),
-				Sample: []testEntry{
-					{ID: "git:commit", Tool: "git", Path: []string{"commit"}, Summary: "Record changes"},
-					{ID: "git:status", Tool: "git", Path: []string{"status"}, Summary: "Show status"},
-				},
-			}},
+			CastEnabled: true,
+			Queried:     true,
+			Hits: []testHit{
+				{EntryID: "git:commit", Tool: "git", ToolName: "git", Command: "git commit", Summary: "Record changes", Score: 12.5, URL: "/command/git:commit"},
+			},
 		},
 	}
 }
@@ -320,22 +315,32 @@ func TestHomeTemplate(t *testing.T) {
 	page := execTemplate(t, tmpl, "home.html", safeSearchPage())
 
 	assertContains(t, page, "<h1>What do you want to do?</h1>")
+	assertContains(t, page, `data-cast-form`)
+	assertContains(t, page, `data-cast-result`)
+	assertContains(t, page, `aria-live="polite"`)
+	assertContains(t, page, `value="undo last commit"`)
+	assertContains(t, page, `aria-label="What do you want to do?"`)
+	// Server-rendered fallback search results for the query.
 	assertContains(t, page, `data-results`)
-	assertContains(t, page, `data-query="undo last commit"`)
-	assertContains(t, page, `data-result-list`)
-	assertContains(t, page, `data-result-empty`)
-	assertContains(t, page, `data-result-loading`)
-	assertContains(t, page, "20 commands and 80 flags")
-	assertContains(t, page, "data-cast-form")
-	assertContains(t, page, "Cast proposals are validated")
-	assertContains(t, page, `href="/?q=undo%20last%20commit"`)
-	assertContains(t, page, `href="/?q=list%20s3%20buckets"`)
-	assertContains(t, page, `href="/tools/git"`)
-	assertContains(t, page, `<code>commit</code>`)
-	assertContains(t, page, `<code>status</code>`)
-	// Exactly one h1, with the layout head/foot wrapping the page.
+	assertContains(t, page, "Matching commands")
+	assertContains(t, page, `href="/command/git:commit"`)
+	assertContains(t, page, `git commit`)
+	assertContains(t, page, "Record changes")
+	// Minimal install section with both one-liners and copy buttons.
+	assertContains(t, page, "Install the CLI")
+	assertContains(t, page, "curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh")
+	assertContains(t, page, "irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex")
+	assertContains(t, page, `data-copy-target="#install-unix"`)
+	assertContains(t, page, `data-copy-target="#install-win"`)
+	// Layout chrome: minimal header and quiet footer.
 	assertContains(t, page, `<header class="site-header">`)
 	assertContains(t, page, `<footer class="site-footer">`)
+	assertContains(t, page, `>Browse tools</a>`)
+	assertContains(t, page, `>License</a>`)
+	// No marketing clutter from the old home page.
+	assertNotContains(t, page, "tool-card")
+	assertNotContains(t, page, "Examples:")
+	assertNotContains(t, page, "commands and")
 }
 
 func TestHomeTemplateCastDisabled(t *testing.T) {
@@ -343,23 +348,55 @@ func TestHomeTemplateCastDisabled(t *testing.T) {
 	p := safeSearchPage()
 	hd := p.Data.(testHomeData)
 	hd.CastEnabled = false
-	hd.ToolCards = nil
 	p.Data = hd
 	page := execTemplate(t, tmpl, "home.html", p)
 
 	assertNotContains(t, page, "data-cast-form")
 	assertNotContains(t, page, "data-cast-result")
-	assertNotContains(t, page, "Ask cast")
-	assertContains(t, page, "No tools are installed on this server yet.")
+	assertContains(t, page, "data-search-form")
+	assertContains(t, page, "data-results")
+	assertContains(t, page, "data-result-list")
+	assertContains(t, page, "data-result-empty")
+	assertContains(t, page, "data-result-loading")
+	// Server-rendered hits still render for the fallback query.
+	assertContains(t, page, `href="/command/git:commit"`)
+	// The install section stays available in fallback mode.
+	assertContains(t, page, "Install the CLI")
 }
 
 func TestHomeTemplateEmptyQuery(t *testing.T) {
 	tmpl := parseTemplates(t)
 	p := safeSearchPage()
 	p.Query = ""
+	hd := p.Data.(testHomeData)
+	hd.Queried = false
+	hd.Hits = nil
+	p.Data = hd
 	page := execTemplate(t, tmpl, "home.html", p)
-	assertContains(t, page, `data-query=""`)
-	assertNotContains(t, page, "data-query=\"undo")
+	assertContains(t, page, `value=""`)
+	assertNotContains(t, page, "Matching commands")
+	// With cast enabled and no query, no fallback section renders.
+	assertNotContains(t, page, "data-results")
+
+	hd.CastEnabled = false
+	p.Data = hd
+	page = execTemplate(t, tmpl, "home.html", p)
+	// With cast disabled and no query, the fallback section waits hidden.
+	assertContains(t, page, `data-results`)
+	assertContains(t, page, `hidden`)
+	assertNotContains(t, page, "Matching commands</h2>\n  <p class=\"note\" data-result-empty>S")
+}
+
+func TestHomeTemplateSearchFailed(t *testing.T) {
+	tmpl := parseTemplates(t)
+	p := safeSearchPage()
+	hd := p.Data.(testHomeData)
+	hd.Hits = nil
+	hd.SearchFailed = true
+	p.Data = hd
+	page := execTemplate(t, tmpl, "home.html", p)
+	assertContains(t, page, "Search is unavailable right now.")
+	assertNotContains(t, page, `href="/command/git:commit"`)
 }
 
 func TestToolsTemplate(t *testing.T) {
@@ -547,7 +584,7 @@ func TestTemplatesEscapeDynamicData(t *testing.T) {
 	home.Query = payload
 	home.Title = payload
 	hd := home.Data.(testHomeData)
-	hd.ExampleQueries = []string{payload}
+	hd.Hits = []testHit{{EntryID: "git:commit", Tool: "git", ToolName: "git", Command: payload, Summary: payload, URL: "/command/git:commit"}}
 	home.Data = hd
 	homePage := execTemplate(t, tmpl, "home.html", home)
 	if strings.Contains(homePage, "<img src=x") || strings.Contains(homePage, "<script>alert(2)") {
@@ -602,9 +639,6 @@ func TestAllPagesAccessibilityBaseline(t *testing.T) {
 		}
 		if strings.Count(page, "<h1") != 1 {
 			t.Errorf("%s: expected exactly one h1, got %d", name, strings.Count(page, "<h1"))
-		}
-		if !strings.Contains(page, `aria-label="Search commands"`) {
-			t.Errorf("%s: search input missing label", name)
 		}
 		if !strings.Contains(page, `href="#main"`) || !strings.Contains(page, `id="main"`) {
 			t.Errorf("%s: missing skip link target", name)
@@ -708,7 +742,7 @@ func TestStaticAssets(t *testing.T) {
 	if strings.TrimSpace(webuiCSS) == "" {
 		t.Errorf("webui.css is empty")
 	}
-	for _, want := range []string{".cast-form", ".cast-result"} {
+	for _, want := range []string{".ask-form", ".answer", ".install"} {
 		if !strings.Contains(webuiCSS, want) {
 			t.Errorf("webui.css missing %q", want)
 		}

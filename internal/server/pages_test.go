@@ -182,13 +182,24 @@ func TestHomePageRendering(t *testing.T) {
 		t.Fatalf("content type = %q", ct)
 	}
 	for _, want := range []string{
-		"Search 4 commands and 2 flags across 2 terminal tools.",
+		"<h1>What do you want to do?</h1>",
+		`>spell</a>`,
+		"data-search-form",
+		`aria-label="What do you want to do?"`,
 		`value="undo last commit"`,
-		`data-query="undo last commit"`,
-		"undo last commit",
-		`href="/tools/git"`,
-		"Distributed version control",
-		"<code>git commit</code>",
+		"data-results",
+		"Matching commands",
+		`href="/command/git:commit"`,
+		"git commit",
+		"Record changes",
+		"Install the CLI",
+		"curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh",
+		"irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex",
+		`data-copy-target="#install-unix"`,
+		`data-copy-target="#install-win"`,
+		">Browse tools</a>",
+		"https://github.com/err0rgod/spell",
+		">License</a>",
 		`href="/static/style.css"`,
 		`src="/static/app.js"`,
 	} {
@@ -198,6 +209,12 @@ func TestHomePageRendering(t *testing.T) {
 	}
 	if strings.Contains(html, "data-cast-form") {
 		t.Fatal("cast form must be hidden when web cast is disabled")
+	}
+	// The minimal home page must not carry old marketing clutter.
+	for _, unwanted := range []string{"tool-card", "Examples:", "commands and", "tools-overview"} {
+		if strings.Contains(html, unwanted) {
+			t.Fatalf("home page unexpectedly contains %q", unwanted)
+		}
 	}
 	// Script injection in q must be escaped.
 	res = env.do("GET", "/?q=%3Cscript%3Ealert(1)%3C/script%3E", nil, nil)
@@ -216,21 +233,70 @@ func TestHomePageShowsCastFormWhenEnabled(t *testing.T) {
 	})
 	res := env.do("GET", "/", nil, nil)
 	html := env.text(res)
-	if !strings.Contains(html, "data-cast-form") {
-		t.Fatal("cast form missing when web cast enabled")
+	for _, want := range []string{
+		"data-cast-form",
+		"data-cast-result",
+		"<h1>What do you want to do?</h1>",
+		"Install the CLI",
+		"install.sh | sh",
+		"install.ps1 | iex",
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("cast-enabled home missing %q", want)
+		}
+	}
+	// Without a query and with cast enabled, no search fallback section.
+	if strings.Contains(html, "data-results") {
+		t.Fatal("search fallback section must be hidden for a fresh cast-enabled home")
+	}
+	if strings.Contains(html, "data-search-form") {
+		t.Fatal("search fallback form must not render when cast is enabled")
 	}
 }
 
-func TestHomePageSpellUnavailable(t *testing.T) {
+func TestHomePageCastEnabledStillRendersSearchResultsForNoJS(t *testing.T) {
+	env := newTestEnv(t, func(cfg *Config, opts *Options) {
+		cfg.WebCast = true
+	})
+	res := env.do("GET", "/?q=undo", nil, nil)
+	html := env.text(res)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d", res.StatusCode)
+	}
+	if !strings.Contains(html, "data-cast-form") {
+		t.Fatal("cast form missing when web cast enabled")
+	}
+	if !strings.Contains(html, `href="/command/git:commit"`) {
+		t.Fatal("server-rendered search results missing for no-JS fallback")
+	}
+}
+
+func TestHomePageSearchFailureIsInline(t *testing.T) {
+	env := newTestEnv(t, nil)
+	env.fake.searchErr = errFakeCast
+	res := env.do("GET", "/?q=undo", nil, nil)
+	html := env.text(res)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d", res.StatusCode)
+	}
+	if !strings.Contains(html, "Search is unavailable right now.") {
+		t.Fatal("inline search error missing")
+	}
+	if strings.Contains(html, "cast failed") {
+		t.Fatal("internal error leaked into page")
+	}
+}
+
+func TestHomePageRendersWhenSpellListFails(t *testing.T) {
 	env := newTestEnv(t, nil)
 	env.fake.listErr = errFakeCast
 	res := env.do("GET", "/", nil, nil)
 	html := env.text(res)
-	if res.StatusCode != http.StatusServiceUnavailable {
+	if res.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d", res.StatusCode)
 	}
-	if !strings.Contains(html, "Something went wrong") {
-		t.Fatalf("expected error page, got %s", html)
+	if !strings.Contains(html, "<h1>What do you want to do?</h1>") {
+		t.Fatal("home page must render without the tool list")
 	}
 	if strings.Contains(html, "cast failed") {
 		t.Fatal("internal error leaked into page")

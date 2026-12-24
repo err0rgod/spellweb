@@ -31,3 +31,12 @@ cast` CLI call. Anonymous requests require `SPELLWEB_WEB_CAST=1` and share the
 per-IP limit and global daily cap. Requests with a spellweb bearer token are
 authenticated and use per-token quotas even when anonymous web cast is
 disabled.
+
+Hosted `POST /v1/cast` keeps the provider key on the server and retries once
+with `SPELL_LLM_FALLBACK_MODEL` (default `deepseek-v4-flash:free`) when the
+primary model fails with a retryable provider error, reporting the model that
+actually answered. Retryable failures are 429, other non-2xx statuses except
+401/403, timeouts, transport errors, invalid JSON, no choices, and empty
+content. Setting the fallback empty (in `Config`) or equal to `SPELL_LLM_MODEL`
+disables the extra attempt. See [SECURITY.md](SECURITY.md) for reporting
+vulnerabilities privately.

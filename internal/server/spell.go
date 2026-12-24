@@ -227,8 +227,8 @@ func (r *Runner) baseEnv() []string {
 		}
 		switch key {
 		case "SPELL_PACKS_DIR", "TOKENHARBOR_API_KEY", "SPELL_LLM_BASE_URL",
-			"SPELL_LLM_MODEL", "SPELL_LLM_API_KEY", "SPELL_CAST_MODE",
-			"SPELL_CAST_SERVER_URL", "SPELL_CAST_TOKEN":
+			"SPELL_LLM_MODEL", "SPELL_LLM_FALLBACK_MODEL", "SPELL_LLM_API_KEY",
+			"SPELL_CAST_MODE", "SPELL_CAST_SERVER_URL", "SPELL_CAST_TOKEN":
 			continue
 		}
 		env = append(env, kv)

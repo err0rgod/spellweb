@@ -38,9 +38,9 @@ Required `spell` CLI JSON surface (implemented in the CLI repo, branch
 | `spell complete --line <line> --cursor <n> --json` | array of `{text, append, display, description, kind, entry_id}` |
 | `spell cast --json "<goal>"` | `{goal, proposals: [{argv, explanation, entry_id, tool, risk_hints, destructive}], note, retrieved, model}` |
 
-The server sets `TOKENHARBOR_API_KEY`, `SPELL_LLM_BASE_URL`, and
-`SPELL_LLM_MODEL` in the child environment for `spell cast`; it never exposes
-them to HTTP clients.
+The server sets `TOKENHARBOR_API_KEY`, `SPELL_LLM_BASE_URL`,
+`SPELL_LLM_MODEL`, and `SPELL_LLM_FALLBACK_MODEL` in the child environment for
+`spell cast`; it never exposes them to HTTP clients.
 
 ## HTTP API (server core)
 
@@ -74,6 +74,15 @@ Authenticated cast proxy for CLI clients:
     matches the configured model), applies per-token rate limit and daily
     quota, logs an audit record, and returns
     `{"content": "<assistant reply text>", "model": "<model>"}`.
+  - If the primary model fails with a retryable provider error (429, another
+    non-2xx status except 401/403, timeout, transport error, invalid JSON, no
+    choices, or empty content), the server tries `SPELL_LLM_FALLBACK_MODEL`
+    once when it is non-empty and differs from the primary model. Provider
+    401/403 credential rejections and local request construction errors are
+    never retried. The response `model` and logs/audit never include the
+    provider key; on total failure the fallback error is mapped the same safe
+    way. Each attempt is bounded by the request context and the server
+    provider timeout (30 seconds by default).
   - Status codes: 401 missing/invalid token, 403 revoked or quota exceeded,
     413 body too large, 429 rate limited, 502 provider failure, 400 bad
     request. Provider error details never include the API key.
@@ -86,6 +95,12 @@ routes return 404 or 403 when the admin token is not configured):
 - `GET /admin/tokens` -> list without token hashes.
 - `DELETE /admin/tokens/{id}` -> revoke.
 - `GET /admin/audit?limit=100&token_id=` -> recent audit rows.
+- `GET /admin/stats` -> current UTC day operational snapshot:
+  `{"day": "YYYY-MM-DD", "web_casts_today": n, "web_daily_cap": n,
+  "global_max_inflight": n, "tokens_total": n, "tokens_active": n,
+  "tokens_revoked": n, "audit_today_ok": n, "audit_today_failed": n}`.
+  Audit rows count as ok when their status is 2xx and failed otherwise.
+  See `docs/operations.md` for monitoring and cost guidance.
 
 ## Storage
 
@@ -126,6 +141,7 @@ Only SHA-256 hashes of tokens are stored. Tokens are generated from
 | `TOKENHARBOR_API_KEY` | empty | provider key for cast (cast disabled when empty) |
 | `SPELL_LLM_BASE_URL` | `https://tokenharbor.ai/v1` | OpenAI-compatible endpoint |
 | `SPELL_LLM_MODEL` | `deepseek-v4.1-flash:free` | model used for cast |
+| `SPELL_LLM_FALLBACK_MODEL` | `deepseek-v4-flash:free` | fallback model tried once on retryable provider failure; set equal to the primary or leave empty in Config to disable |
 | `SPELLWEB_DEFAULT_DAILY_CASTS` | `50` | default per-token daily quota |
 | `SPELLWEB_DEFAULT_PER_MIN` | `6` | default per-token per-minute limit |
 | `SPELLWEB_GLOBAL_MAX_INFLIGHT` | `4` | concurrent cast requests |

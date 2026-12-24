@@ -22,7 +22,7 @@ func TestConfigDefaults(t *testing.T) {
 	if strings.Join(cfg.Packs, ",") != DefaultPacks {
 		t.Fatalf("packs = %v", cfg.Packs)
 	}
-	if cfg.LLMBaseURL != DefaultLLMBaseURL || cfg.LLMModel != DefaultLLMModel {
+	if cfg.LLMBaseURL != DefaultLLMBaseURL || cfg.LLMModel != DefaultLLMModel || cfg.LLMFallbackModel != DefaultFallbackLLMModel {
 		t.Fatalf("llm defaults wrong: %+v", cfg)
 	}
 	if cfg.DefaultDailyCasts != DefaultDailyCasts || cfg.DefaultPerMin != DefaultPerMin {
@@ -49,6 +49,7 @@ func TestConfigFromEnv(t *testing.T) {
 		"TOKENHARBOR_API_KEY":          "provider-key-value",
 		"SPELL_LLM_BASE_URL":           "https://api.example.test/v1/",
 		"SPELL_LLM_MODEL":              "other-model",
+		"SPELL_LLM_FALLBACK_MODEL":     "  fallback-model  ",
 		"SPELLWEB_DEFAULT_DAILY_CASTS": "7",
 		"SPELLWEB_DEFAULT_PER_MIN":     "3",
 		"SPELLWEB_GLOBAL_MAX_INFLIGHT": "9",
@@ -65,7 +66,7 @@ func TestConfigFromEnv(t *testing.T) {
 	if cfg.SpellBin != "/usr/local/bin/spell" || strings.Join(cfg.Packs, ",") != "git,gh" {
 		t.Fatalf("spell env wrong: %+v", cfg)
 	}
-	if cfg.ProviderKey != "provider-key-value" || cfg.LLMBaseURL != "https://api.example.test/v1" || cfg.LLMModel != "other-model" {
+	if cfg.ProviderKey != "provider-key-value" || cfg.LLMBaseURL != "https://api.example.test/v1" || cfg.LLMModel != "other-model" || cfg.LLMFallbackModel != "fallback-model" {
 		t.Fatalf("llm env wrong: %+v", cfg)
 	}
 	if cfg.DefaultDailyCasts != 7 || cfg.DefaultPerMin != 3 || cfg.GlobalMaxInflight != 9 || cfg.WebDailyCap != 11 || !cfg.WebCast {
@@ -120,6 +121,18 @@ func TestConfigValidate(t *testing.T) {
 	bad.LLMBaseURL = "::::"
 	if err := bad.Validate(); err == nil {
 		t.Fatal("expected error for bad provider URL")
+	}
+	// An empty fallback disables fallback and equal primary/fallback values
+	// are allowed because the provider call skips duplicate attempts.
+	for _, fallback := range []string{"", "test-model"} {
+		ok := cfg
+		ok.ProviderKey = "k"
+		ok.LLMBaseURL = "https://provider.test/v1"
+		ok.LLMModel = "test-model"
+		ok.LLMFallbackModel = fallback
+		if err := ok.Validate(); err != nil {
+			t.Fatalf("fallback %q should validate: %v", fallback, err)
+		}
 	}
 }
 

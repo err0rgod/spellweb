@@ -123,3 +123,39 @@ func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"entries": entries})
 }
+
+// handleAdminStats serves GET /admin/stats with operational counters for the
+// current UTC day and the configured cast limits. It never returns tokens,
+// hashes, provider keys, or audit details.
+func (s *Server) handleAdminStats(w http.ResponseWriter, r *http.Request) {
+	day := s.today()
+	webCasts, err := s.db.WebCastCount(day)
+	if err != nil {
+		s.logger.Printf("admin stats web cast error: %v", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	total, active, revoked, err := s.db.TokenCounts()
+	if err != nil {
+		s.logger.Printf("admin stats token count error: %v", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	auditOK, auditFailed, err := s.db.AuditCounts(day)
+	if err != nil {
+		s.logger.Printf("admin stats audit count error: %v", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"day":                 day,
+		"web_casts_today":     webCasts,
+		"web_daily_cap":       s.cfg.WebDailyCap,
+		"global_max_inflight": s.cfg.GlobalMaxInflight,
+		"tokens_total":        total,
+		"tokens_active":       active,
+		"tokens_revoked":      revoked,
+		"audit_today_ok":      auditOK,
+		"audit_today_failed":  auditFailed,
+	})
+}

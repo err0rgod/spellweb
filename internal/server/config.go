@@ -21,6 +21,7 @@ const (
 	DefaultPacks             = "git,curl,gh,docker"
 	DefaultLLMBaseURL        = "https://tokenharbor.ai/v1"
 	DefaultLLMModel          = "deepseek-v4.1-flash:free"
+	DefaultFallbackLLMModel  = "deepseek-v4-flash:free"
 	DefaultDailyCasts        = 50
 	DefaultPerMin            = 6
 	DefaultGlobalMaxInflight = 4
@@ -59,6 +60,11 @@ type Config struct {
 	LLMBaseURL string
 	// LLMModel is the model used for casts (SPELL_LLM_MODEL).
 	LLMModel string
+	// LLMFallbackModel is an optional second model tried once when the
+	// primary model fails with a retryable provider error
+	// (SPELL_LLM_FALLBACK_MODEL). Empty disables fallback. A value equal to
+	// LLMModel also disables the retry because duplicates are skipped.
+	LLMFallbackModel string
 	// DefaultDailyCasts is the default per-token daily quota
 	// (SPELLWEB_DEFAULT_DAILY_CASTS).
 	DefaultDailyCasts int
@@ -112,19 +118,20 @@ func LoadConfigFrom(getenv func(string) string) (Config, error) {
 		return v
 	}
 	cfg := Config{
-		Addr:            get("SPELLWEB_ADDR", DefaultAddr),
-		DataDir:         strings.TrimSpace(getenv("SPELLWEB_DATA_DIR")),
-		AdminToken:      strings.TrimSpace(getenv("SPELLWEB_ADMIN_TOKEN")),
-		SpellBin:        get("SPELLWEB_SPELL_BIN", DefaultSpellBin),
-		ProviderKey:     strings.TrimSpace(getenv("TOKENHARBOR_API_KEY")),
-		LLMBaseURL:      strings.TrimRight(get("SPELL_LLM_BASE_URL", DefaultLLMBaseURL), "/"),
-		LLMModel:        get("SPELL_LLM_MODEL", DefaultLLMModel),
-		ProviderTimeout: defaultProviderTimeout,
-		CastTimeout:     defaultCastTimeout,
-		QueryTimeout:    defaultQueryTimeout,
-		CompleteTimeout: defaultCompleteTimeout,
-		GlobalWait:      defaultGlobalWait,
-		WebPerMin:       defaultWebPerMin,
+		Addr:             get("SPELLWEB_ADDR", DefaultAddr),
+		DataDir:          strings.TrimSpace(getenv("SPELLWEB_DATA_DIR")),
+		AdminToken:       strings.TrimSpace(getenv("SPELLWEB_ADMIN_TOKEN")),
+		SpellBin:         get("SPELLWEB_SPELL_BIN", DefaultSpellBin),
+		ProviderKey:      strings.TrimSpace(getenv("TOKENHARBOR_API_KEY")),
+		LLMBaseURL:       strings.TrimRight(get("SPELL_LLM_BASE_URL", DefaultLLMBaseURL), "/"),
+		LLMModel:         get("SPELL_LLM_MODEL", DefaultLLMModel),
+		LLMFallbackModel: get("SPELL_LLM_FALLBACK_MODEL", DefaultFallbackLLMModel),
+		ProviderTimeout:  defaultProviderTimeout,
+		CastTimeout:      defaultCastTimeout,
+		QueryTimeout:     defaultQueryTimeout,
+		CompleteTimeout:  defaultCompleteTimeout,
+		GlobalWait:       defaultGlobalWait,
+		WebPerMin:        defaultWebPerMin,
 	}
 	if cfg.DataDir == "" {
 		cfg.DataDir = DefaultDataDir

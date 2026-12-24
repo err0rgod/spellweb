@@ -81,6 +81,7 @@ func New(cfg Config, opts Options) (*Server, error) {
 				"TOKENHARBOR_API_KEY="+cfg.ProviderKey,
 				"SPELL_LLM_BASE_URL="+cfg.LLMBaseURL,
 				"SPELL_LLM_MODEL="+cfg.LLMModel,
+				"SPELL_LLM_FALLBACK_MODEL="+strings.TrimSpace(cfg.LLMFallbackModel),
 				// Force direct provider mode so a user config file cannot make
 				// the child call back into a cast proxy.
 				"SPELL_CAST_MODE=direct",
@@ -172,6 +173,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /admin/tokens", s.adminAuth(s.handleAdminListTokens))
 	mux.HandleFunc("DELETE /admin/tokens/{id}", s.adminAuth(s.handleAdminRevokeToken))
 	mux.HandleFunc("GET /admin/audit", s.adminAuth(s.handleAdminAudit))
+	mux.HandleFunc("GET /admin/stats", s.adminAuth(s.handleAdminStats))
 
 	mux.HandleFunc("GET /", s.handleHome)
 	mux.HandleFunc("GET /tools", s.handleToolsPage)
@@ -213,11 +215,13 @@ func (s *Server) spellError(w http.ResponseWriter, r *http.Request, err error) {
 
 // providerError is returned when an upstream chat completion fails. Status
 // is the HTTP status to send to the client; Detail is safe to log and never
-// contains the API key.
+// contains the API key. Retryable reports whether a fallback model may be
+// attempted after this failure.
 type providerError struct {
-	Status int
-	Detail string
-	Public string
+	Status    int
+	Detail    string
+	Public    string
+	Retryable bool
 }
 
 func (e *providerError) Error() string { return e.Detail }
@@ -310,7 +314,7 @@ func (s *Server) handleV1Cast(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(body.Model) == s.cfg.LLMModel {
 		model = strings.TrimSpace(body.Model)
 	}
-	resp, perr := s.callProvider(r.Context(), model, messages)
+	resp, usedModel, perr := s.callProvider(r.Context(), model, messages)
 	if perr != nil {
 		_ = s.db.DecrementTokenCast(tokenID, day)
 		status := http.StatusBadGateway
@@ -327,7 +331,7 @@ func (s *Server) handleV1Cast(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]string{"content": resp, "model": model})
+	writeJSON(w, http.StatusOK, map[string]string{"content": resp, "model": usedModel})
 	s.audit(store.AuditEntry{TokenID: tokenID, Action: "cast", Detail: "ok", Status: http.StatusOK, DurationMS: msSince(start), RemoteIP: ip})
 }
 
@@ -355,9 +359,37 @@ func (s *Server) audit(entry store.AuditEntry) {
 }
 
 // callProvider posts an OpenAI-compatible chat completion and extracts the
-// first choice's message content. The returned error is always a
-// *providerError with a client-safe status and no secret material.
-func (s *Server) callProvider(ctx context.Context, model string, messages []Message) (string, *providerError) {
+// first choice's message content. It tries model first and, when that fails
+// with a retryable provider error and a distinct fallback model is configured,
+// tries the fallback once. It returns the reply text and the actual model that
+// produced it, so handlers report the successful model. The returned error is
+// always a *providerError with a client-safe status and no secret material;
+// when both attempts fail it is the fallback attempt's error.
+func (s *Server) callProvider(ctx context.Context, model string, messages []Message) (string, string, *providerError) {
+	primary := strings.TrimSpace(model)
+	if primary == "" {
+		primary = strings.TrimSpace(s.cfg.LLMModel)
+	}
+	content, perr := s.callProviderModel(ctx, primary, messages)
+	if perr == nil {
+		return content, primary, nil
+	}
+	fallback := strings.TrimSpace(s.cfg.LLMFallbackModel)
+	if !perr.Retryable || fallback == "" || fallback == primary || ctx.Err() != nil {
+		return "", "", perr
+	}
+	content, ferr := s.callProviderModel(ctx, fallback, messages)
+	if ferr == nil {
+		return content, fallback, nil
+	}
+	return "", "", ferr
+}
+
+// callProviderModel performs one upstream chat completion attempt for model.
+// Each failure is classified as retryable or not so callProvider only retries
+// transient provider failures and never retries credential rejection or local
+// request construction errors.
+func (s *Server) callProviderModel(ctx context.Context, model string, messages []Message) (string, *providerError) {
 	payload := struct {
 		Model       string    `json:"model"`
 		Messages    []Message `json:"messages"`
@@ -387,28 +419,28 @@ func (s *Server) callProvider(ctx context.Context, model string, messages []Mess
 	res, err := s.http.Do(req)
 	if err != nil {
 		if errors.Is(cctx.Err(), context.DeadlineExceeded) || errors.Is(err, context.DeadlineExceeded) {
-			return "", &providerError{Status: http.StatusGatewayTimeout, Detail: "provider timeout", Public: "provider timed out"}
+			return "", &providerError{Status: http.StatusGatewayTimeout, Detail: "provider timeout", Public: "provider timed out", Retryable: true}
 		}
-		return "", &providerError{Status: http.StatusBadGateway, Detail: sanitizeProviderError(err.Error(), s.cfg.ProviderKey), Public: "provider request failed"}
+		return "", &providerError{Status: http.StatusBadGateway, Detail: sanitizeProviderError(err.Error(), s.cfg.ProviderKey), Public: "provider request failed", Retryable: true}
 	}
 	defer res.Body.Close()
 	raw, readErr := io.ReadAll(io.LimitReader(res.Body, maxProviderResponse+1))
 	if readErr != nil {
 		if errors.Is(cctx.Err(), context.DeadlineExceeded) {
-			return "", &providerError{Status: http.StatusGatewayTimeout, Detail: "provider timeout while reading response", Public: "provider timed out"}
+			return "", &providerError{Status: http.StatusGatewayTimeout, Detail: "provider timeout while reading response", Public: "provider timed out", Retryable: true}
 		}
-		return "", &providerError{Status: http.StatusBadGateway, Detail: "provider response read failed", Public: "provider request failed"}
+		return "", &providerError{Status: http.StatusBadGateway, Detail: "provider response read failed", Public: "provider request failed", Retryable: true}
 	}
 	if len(raw) > maxProviderResponse {
-		return "", &providerError{Status: http.StatusBadGateway, Detail: "provider response too large", Public: "provider request failed"}
+		return "", &providerError{Status: http.StatusBadGateway, Detail: "provider response too large", Public: "provider request failed", Retryable: true}
 	}
 	switch {
 	case res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden:
 		return "", &providerError{Status: http.StatusBadGateway, Detail: "provider rejected credentials", Public: "provider rejected the server credentials"}
 	case res.StatusCode == http.StatusTooManyRequests:
-		return "", &providerError{Status: http.StatusTooManyRequests, Detail: "provider rate limited", Public: "provider rate limit reached; try again shortly"}
+		return "", &providerError{Status: http.StatusTooManyRequests, Detail: "provider rate limited", Public: "provider rate limit reached; try again shortly", Retryable: true}
 	case res.StatusCode < 200 || res.StatusCode >= 300:
-		return "", &providerError{Status: http.StatusBadGateway, Detail: "provider status " + strconv.Itoa(res.StatusCode), Public: "provider request failed"}
+		return "", &providerError{Status: http.StatusBadGateway, Detail: "provider status " + strconv.Itoa(res.StatusCode), Public: "provider request failed", Retryable: true}
 	}
 	var completion struct {
 		Model   string `json:"model"`
@@ -419,12 +451,16 @@ func (s *Server) callProvider(ctx context.Context, model string, messages []Mess
 		} `json:"choices"`
 	}
 	if err := json.Unmarshal(raw, &completion); err != nil {
-		return "", &providerError{Status: http.StatusBadGateway, Detail: "provider returned invalid JSON", Public: "provider request failed"}
+		return "", &providerError{Status: http.StatusBadGateway, Detail: "provider returned invalid JSON", Public: "provider request failed", Retryable: true}
 	}
 	if len(completion.Choices) == 0 {
-		return "", &providerError{Status: http.StatusBadGateway, Detail: "provider returned no choices", Public: "provider request failed"}
+		return "", &providerError{Status: http.StatusBadGateway, Detail: "provider returned no choices", Public: "provider request failed", Retryable: true}
 	}
-	return completion.Choices[0].Message.Content, nil
+	content := completion.Choices[0].Message.Content
+	if strings.TrimSpace(content) == "" {
+		return "", &providerError{Status: http.StatusBadGateway, Detail: "provider returned empty content", Public: "provider request failed", Retryable: true}
+	}
+	return content, nil
 }
 
 // maxProviderResponse bounds the provider response body read.

@@ -53,6 +53,25 @@
     });
   }
 
+  // sendTelemetry posts a small product analytics event for hosted website
+  // interactions. Failures are ignored so telemetry never blocks the UI.
+  function sendTelemetry(event, data) {
+    var payload = data || {};
+    payload.event = event;
+    try {
+      fetch('/api/telemetry', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-Spellweb-Surface': 'web'
+        },
+        body: JSON.stringify(payload),
+        keepalive: true
+      }).catch(function () {});
+    } catch (err) {}
+  }
+
   // makeCopyButton returns a small button that copies the given text.
   function makeCopyButton(getText) {
     var button = el('button', 'copy-button', 'Copy');
@@ -117,6 +136,7 @@
   var resultEmpty = document.querySelector('[data-result-empty]');
   var resultLoading = document.querySelector('[data-result-loading]');
   var searchSeq = 0;
+  var lastSearchQuery = '';
 
   function renderHits(hits) {
     if (!resultList) return;
@@ -129,10 +149,17 @@
       return;
     }
     if (resultEmpty) resultEmpty.hidden = true;
-    hits.forEach(function (h) {
+    hits.forEach(function (h, index) {
       var li = document.createElement('li');
       var a = el('a', null, null);
       a.href = safeHref(h.url, '/command/' + encodeURIComponent(h.entry_id || ''));
+      a.addEventListener('click', function () {
+        sendTelemetry('search_click', {
+          query: lastSearchQuery,
+          entry_id: h.entry_id || '',
+          position: index + 1
+        });
+      });
       a.appendChild(el('span', 'r-tool', h.tool_name || h.tool || ''));
       a.appendChild(document.createTextNode(' '));
       a.appendChild(el('span', 'r-cmd', h.command || h.entry_id || ''));
@@ -146,12 +173,15 @@
     if (!resultsEl) return;
     query = (query || '').trim();
     if (!query) { resultsEl.hidden = true; return; }
+    lastSearchQuery = query;
     resultsEl.hidden = false;
     if (resultList) resultList.textContent = '';
     if (resultEmpty) resultEmpty.hidden = true;
     if (resultLoading) resultLoading.hidden = false;
     var seq = ++searchSeq;
-    fetch('/api/search?limit=20&q=' + encodeURIComponent(query), { headers: { 'Accept': 'application/json' } })
+    fetch('/api/search?limit=20&q=' + encodeURIComponent(query), {
+      headers: { 'Accept': 'application/json', 'X-Spellweb-Surface': 'web' }
+    })
       .then(function (r) { if (!r.ok) throw new Error('search failed'); return r.json(); })
       .then(function (data) {
         if (seq !== searchSeq) return;
@@ -177,6 +207,19 @@
     });
   }
 
+  // Server-rendered search result links log a click event as well.
+  document.querySelectorAll('[data-search-result]').forEach(function (link) {
+    link.addEventListener('click', function () {
+      var form = document.querySelector('[data-search-form]') || document.querySelector('[data-cast-form]');
+      var input = form ? form.querySelector('input[name="q"]') : null;
+      sendTelemetry('search_click', {
+        query: input ? input.value.trim() : '',
+        entry_id: link.getAttribute('data-entry-id') || '',
+        position: parseInt(link.getAttribute('data-position') || '0', 10) || 0
+      });
+    });
+  });
+
   // Cast ask box: when the server enables cast, submitting the same box asks
   // the grounded cast agent through POST /api/cast and renders validated
   // command steps with copy buttons and warnings.
@@ -194,7 +237,11 @@
       out.appendChild(el('p', 'note', 'Asking...'));
       fetch('/api/cast', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-Spellweb-Surface': 'web'
+        },
         body: JSON.stringify({ goal: goal })
       })
         .then(function (r) {
@@ -209,12 +256,20 @@
             out.appendChild(el('p', 'note', data.note || 'No command was proposed for that. Try rephrasing.'));
             return;
           }
-          data.proposals.forEach(function (step) {
+          data.proposals.forEach(function (step, index) {
             var argv = (step.argv || []).join(' ');
             var box = el('div', 'step' + (step.destructive ? ' destructive' : ''), null);
             var row = el('div', 'step-cmd', null);
             row.appendChild(el('code', null, '$ ' + argv));
-            row.appendChild(makeCopyButton(function () { return argv; }));
+            var copyButton = makeCopyButton(function () { return argv; });
+            copyButton.addEventListener('click', function () {
+              sendTelemetry('cast_copy', {
+                query: goal,
+                entry_id: step.entry_id || '',
+                position: index + 1
+              });
+            });
+            row.appendChild(copyButton);
             box.appendChild(row);
             if (step.explanation) {
               box.appendChild(el('p', 'step-why', step.explanation));

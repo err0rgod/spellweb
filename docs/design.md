@@ -63,6 +63,10 @@ Public, unauthenticated:
   per-minute rate limit and daily quota, and work even when
   `SPELLWEB_WEB_CAST` is off. This is the default endpoint for hosted
   `spell cast`.
+- `POST /api/telemetry` with `{"event": "search_click", "query": "...",
+  "entry_id": "...", "position": n}` or `event: "cast_copy"` -> 204. Accepts
+  only those website interaction events, is rate limited per IP, and returns
+  204 without storing when telemetry is disabled.
 
 Authenticated cast proxy for CLI clients:
 
@@ -101,6 +105,11 @@ routes return 404 or 403 when the admin token is not configured):
   "tokens_revoked": n, "audit_today_ok": n, "audit_today_failed": n}`.
   Audit rows count as ok when their status is 2xx and failed otherwise.
   See `docs/operations.md` for monitoring and cost guidance.
+- `GET /admin/telemetry?limit=100&event=` -> recent product telemetry rows
+  newest first; limit is 1 to 500 and event optionally filters.
+- `GET /admin/telemetry/summary?days=7&limit=20` -> aggregate search and cast
+  counts plus top queries, zero-result queries, cast goals, clicked entries,
+  and models. days is 1 to 365 and limit is 1 to 100.
 
 ## HTML pages
 
@@ -112,10 +121,11 @@ Public, unauthenticated HTML routes:
 - `GET /command/{id}` shows one command.
 - `GET /install` is the static CLI install guide.
 - `GET /docs` is the static usage guide.
+- `GET /privacy` is the static privacy policy.
 - `GET /static/` serves embedded assets.
 
 Tool, command, and search-result HTML still come from spell CLI JSON.
-`/install` and `/docs` do not query the spellbook.
+`/install`, `/docs`, and `/privacy` do not query the spellbook.
 
 ## Storage
 
@@ -124,6 +134,17 @@ SQLite via `modernc.org/sqlite` in `SPELLWEB_DATA_DIR/spellweb.db`:
 - `tokens(id TEXT PRIMARY KEY, name TEXT, token_hash TEXT UNIQUE, created_at TEXT, revoked_at TEXT, daily_casts INTEGER, per_min INTEGER, last_used_at TEXT)`
 - `audit(id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, token_id TEXT, action TEXT, detail TEXT, status INTEGER, duration_ms INTEGER, remote_ip TEXT)`
 - `web_casts(day TEXT PRIMARY KEY, count INTEGER)` for the web cast daily cap.
+- `settings(key TEXT PRIMARY KEY, value TEXT)` holds the generated telemetry
+  HMAC key used for rotating visitor hashes.
+- `telemetry_events(id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, event TEXT,
+  surface TEXT, endpoint TEXT, auth_mode TEXT, token_id TEXT, visitor_hash TEXT,
+  user_agent TEXT, query TEXT, tool_filter TEXT, result_count INTEGER,
+  top_entries TEXT, clicked_entry TEXT, selected_argv TEXT, position INTEGER,
+  success INTEGER, status INTEGER, duration_ms INTEGER, model TEXT, detail TEXT)`.
+  Rows cover hosted website search and cast requests only and are pruned after
+  `SPELLWEB_TELEMETRY_RETENTION_DAYS` days. Query and goal text is redacted for
+  common secret patterns; authorization headers and provider keys are never
+  stored.
 
 Only SHA-256 hashes of tokens are stored. Tokens are generated from
 `crypto/rand` with an `sw_` prefix. Comparisons use constant time.
@@ -134,6 +155,10 @@ Only SHA-256 hashes of tokens are stored. Tokens are generated from
   8 KiB for admin bodies) and reported as 413 when exceeded.
 - Upstream provider calls use a context timeout and bounded response size.
 - Tokens, provider keys, and authorization headers are never logged.
+- Telemetry covers only hosted website search and cast requests; offline CLI
+  use and direct-mode casts with a caller-supplied key never reach the server.
+  Query and goal text is redacted for common secret patterns before storage,
+  and telemetry storage failures never fail user requests.
 - Security headers on all responses: `X-Content-Type-Options: nosniff`,
   `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`
   on API responses.
@@ -162,6 +187,8 @@ Only SHA-256 hashes of tokens are stored. Tokens are generated from
 | `SPELLWEB_GLOBAL_MAX_INFLIGHT` | `4` | concurrent cast requests |
 | `SPELLWEB_WEB_CAST` | empty | set `1` to enable `POST /api/cast` |
 | `SPELLWEB_WEB_DAILY_CAP` | `200` | global daily cap for web cast |
+| `SPELLWEB_TELEMETRY` | `1` (enabled) | set `0` to disable hosted search and cast product telemetry |
+| `SPELLWEB_TELEMETRY_RETENTION_DAYS` | `90` | UTC days of telemetry rows kept before pruning |
 
 ## Package ownership
 

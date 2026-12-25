@@ -241,6 +241,7 @@ func (s *Server) handleAPITools(w http.ResponseWriter, r *http.Request) {
 
 // handleAPISearch serves GET /api/search?q=&limit=&tool=.
 func (s *Server) handleAPISearch(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if len(q) > maxQueryChars {
 		writeError(w, http.StatusBadRequest, "query is too long")
@@ -269,9 +270,34 @@ func (s *Server) handleAPISearch(w http.ResponseWriter, r *http.Request) {
 	}
 	hits, err := s.searchHits(r.Context(), q, limit, tool)
 	if err != nil {
+		s.recordTelemetry(r, store.TelemetryEvent{
+			Event:      "search",
+			Surface:    requestSurface(r, "api"),
+			Endpoint:   "/api/search",
+			AuthMode:   "anonymous",
+			Query:      q,
+			ToolFilter: tool,
+			Success:    false,
+			Status:     http.StatusServiceUnavailable,
+			DurationMS: msSince(start),
+			Detail:     "search failed",
+		})
 		s.spellError(w, r, err)
 		return
 	}
+	s.recordTelemetry(r, store.TelemetryEvent{
+		Event:       "search",
+		Surface:     requestSurface(r, "api"),
+		Endpoint:    "/api/search",
+		AuthMode:    "anonymous",
+		Query:       q,
+		ToolFilter:  tool,
+		ResultCount: len(hits),
+		TopEntries:  searchEntryIDs(hits),
+		Success:     true,
+		Status:      http.StatusOK,
+		DurationMS:  msSince(start),
+	})
 	writeJSON(w, http.StatusOK, map[string]any{"query": q, "hits": hits})
 }
 
@@ -432,17 +458,49 @@ func (s *Server) writeLookupError(w http.ResponseWriter, r *http.Request, err er
 // rate limited per IP, and share the server-wide daily web cast cap.
 func (s *Server) handleAPICast(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
+	rec := &statusRecorder{ResponseWriter: w}
+	w = rec
 	ip := s.clientIP(r)
 	tokenAuth := strings.TrimSpace(r.Header.Get("Authorization")) != ""
+	authMode := "anonymous"
+	if tokenAuth {
+		authMode = "token"
+	}
 	action := "web_cast"
 	if tokenAuth {
 		action = "cast"
 	}
 	var tokenID string
 	var tok *store.Token
+	telemetryEvent := store.TelemetryEvent{
+		Event:    "cast",
+		Surface:  requestSurface(r, "api"),
+		Endpoint: "/api/cast",
+		AuthMode: authMode,
+	}
+	var telemetryQuery, telemetryDetail, telemetryModel string
+	var telemetryProposals []CastProposal
+	defer func() {
+		telemetryEvent.TokenID = tokenID
+		telemetryEvent.Query = telemetryQuery
+		telemetryEvent.Detail = telemetryDetail
+		telemetryEvent.Model = telemetryModel
+		if len(telemetryProposals) > 0 {
+			telemetryEvent.ResultCount = len(telemetryProposals)
+			telemetryEvent.TopEntries = proposalEntryIDs(telemetryProposals)
+		}
+		telemetryEvent.Status = rec.status
+		if telemetryEvent.Status == 0 {
+			telemetryEvent.Status = http.StatusOK
+		}
+		telemetryEvent.Success = telemetryEvent.Status >= 200 && telemetryEvent.Status < 300
+		telemetryEvent.DurationMS = msSince(start)
+		s.recordTelemetry(r, telemetryEvent)
+	}()
 	if tokenAuth {
 		plaintext, ok := bearerToken(r)
 		if !ok {
+			telemetryDetail = "missing or invalid bearer token"
 			writeError(w, http.StatusUnauthorized, "missing or invalid bearer token")
 			s.audit(store.AuditEntry{Action: action, Detail: "malformed authorization header", Status: http.StatusUnauthorized, DurationMS: msSince(start), RemoteIP: ip})
 			return
@@ -452,12 +510,15 @@ func (s *Server) handleAPICast(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			switch {
 			case errors.Is(err, store.ErrTokenRevoked):
+				telemetryDetail = "revoked token"
 				writeError(w, http.StatusForbidden, "token has been revoked")
 				s.audit(store.AuditEntry{TokenID: tokenIDOf(tok), Action: action, Detail: "revoked token", Status: http.StatusForbidden, DurationMS: msSince(start), RemoteIP: ip})
 			case errors.Is(err, store.ErrTokenNotFound):
+				telemetryDetail = "invalid token"
 				writeError(w, http.StatusUnauthorized, "invalid token")
 				s.audit(store.AuditEntry{Action: action, Detail: "invalid token", Status: http.StatusUnauthorized, DurationMS: msSince(start), RemoteIP: ip})
 			default:
+				telemetryDetail = "auth error"
 				s.logger.Printf("auth error: %v", err)
 				writeError(w, http.StatusInternalServerError, "internal server error")
 				s.audit(store.AuditEntry{Action: action, Detail: "auth error", Status: http.StatusInternalServerError, DurationMS: msSince(start), RemoteIP: ip})
@@ -466,17 +527,20 @@ func (s *Server) handleAPICast(w http.ResponseWriter, r *http.Request) {
 		}
 		tokenID = tok.ID
 	} else if !s.cfg.WebCast {
+		telemetryDetail = "web cast disabled"
 		writeError(w, http.StatusForbidden, "web cast is disabled on this server")
 		return
 	}
 
 	if tokenAuth {
 		if !s.limiter.allowToken(tokenID, tok.PerMin) {
+			telemetryDetail = "rate limited"
 			writeError(w, http.StatusTooManyRequests, "rate limit exceeded; try again shortly")
 			s.audit(store.AuditEntry{TokenID: tokenID, Action: action, Detail: "rate limited", Status: http.StatusTooManyRequests, DurationMS: msSince(start), RemoteIP: ip})
 			return
 		}
 	} else if !s.limiter.allowIP(ip, s.cfg.WebPerMin) {
+		telemetryDetail = "rate limited"
 		writeError(w, http.StatusTooManyRequests, "rate limit exceeded; try again shortly")
 		s.audit(store.AuditEntry{Action: action, Detail: "rate limited", Status: http.StatusTooManyRequests, DurationMS: msSince(start), RemoteIP: ip})
 		return
@@ -486,21 +550,26 @@ func (s *Server) handleAPICast(w http.ResponseWriter, r *http.Request) {
 		Goal string `json:"goal"`
 	}
 	if !decodeBody(w, r, maxCastBody, &body) {
+		telemetryDetail = "bad request body"
 		s.audit(store.AuditEntry{TokenID: tokenID, Action: action, Detail: "bad request body", Status: http.StatusBadRequest, DurationMS: msSince(start), RemoteIP: ip})
 		return
 	}
 	goal := strings.TrimSpace(body.Goal)
+	telemetryQuery = goal
 	if goal == "" {
+		telemetryDetail = "empty goal"
 		writeError(w, http.StatusBadRequest, "goal is required")
 		s.audit(store.AuditEntry{TokenID: tokenID, Action: action, Detail: "empty goal", Status: http.StatusBadRequest, DurationMS: msSince(start), RemoteIP: ip})
 		return
 	}
 	if len(goal) > maxGoalChars {
+		telemetryDetail = "goal too long"
 		writeError(w, http.StatusBadRequest, "goal is too long")
 		s.audit(store.AuditEntry{TokenID: tokenID, Action: action, Detail: "goal too long", Status: http.StatusBadRequest, DurationMS: msSince(start), RemoteIP: ip})
 		return
 	}
 	if s.cfg.ProviderKey == "" {
+		telemetryDetail = "provider key not configured"
 		writeError(w, http.StatusServiceUnavailable, "cast is disabled on this server: provider key is not configured")
 		s.audit(store.AuditEntry{TokenID: tokenID, Action: action, Detail: "provider key not configured", Status: http.StatusServiceUnavailable, DurationMS: msSince(start), RemoteIP: ip})
 		return
@@ -512,12 +581,14 @@ func (s *Server) handleAPICast(w http.ResponseWriter, r *http.Request) {
 	if tokenAuth {
 		allowed, _, err := s.db.IncrementTokenCast(tokenID, day, tok.DailyCasts)
 		if err != nil {
+			telemetryDetail = "quota store error"
 			s.logger.Printf("quota error: %v", err)
 			writeError(w, http.StatusInternalServerError, "internal server error")
 			s.audit(store.AuditEntry{TokenID: tokenID, Action: action, Detail: "quota store error", Status: http.StatusInternalServerError, DurationMS: msSince(start), RemoteIP: ip})
 			return
 		}
 		if !allowed {
+			telemetryDetail = "quota exceeded"
 			writeError(w, http.StatusForbidden, "daily cast quota exceeded")
 			s.audit(store.AuditEntry{TokenID: tokenID, Action: action, Detail: "quota exceeded", Status: http.StatusForbidden, DurationMS: msSince(start), RemoteIP: ip})
 			return
@@ -526,11 +597,13 @@ func (s *Server) handleAPICast(w http.ResponseWriter, r *http.Request) {
 	} else {
 		allowed, count, err := s.db.IncrementWebCast(day, s.cfg.WebDailyCap)
 		if err != nil {
+			telemetryDetail = "web cast counter error"
 			s.logger.Printf("web cast counter error: %v", err)
 			writeError(w, http.StatusInternalServerError, "internal server error")
 			return
 		}
 		if !allowed {
+			telemetryDetail = "daily web cap reached"
 			writeError(w, http.StatusTooManyRequests, "daily web cast cap reached; try again tomorrow")
 			s.audit(store.AuditEntry{Action: action, Detail: "daily web cap reached", Status: http.StatusTooManyRequests, DurationMS: msSince(start), RemoteIP: ip})
 			return
@@ -542,6 +615,7 @@ func (s *Server) handleAPICast(w http.ResponseWriter, r *http.Request) {
 	release, ok := s.acquireGlobal(r.Context())
 	if !ok {
 		refund()
+		telemetryDetail = "global concurrency limit"
 		writeError(w, http.StatusTooManyRequests, "too many concurrent cast requests; try again shortly")
 		s.audit(store.AuditEntry{TokenID: tokenID, Action: action, Detail: "global concurrency limit", Status: http.StatusTooManyRequests, DurationMS: msSince(start), RemoteIP: ip})
 		return
@@ -553,9 +627,11 @@ func (s *Server) handleAPICast(w http.ResponseWriter, r *http.Request) {
 		refund()
 		status := http.StatusServiceUnavailable
 		msg := "cast is unavailable right now"
+		telemetryDetail = "cast failed"
 		if errors.Is(err, context.DeadlineExceeded) {
 			status = http.StatusGatewayTimeout
 			msg = "cast timed out"
+			telemetryDetail = "cast timed out"
 		}
 		s.logger.Printf("web cast failure: %v", err)
 		writeError(w, status, msg)
@@ -568,6 +644,9 @@ func (s *Server) handleAPICast(w http.ResponseWriter, r *http.Request) {
 	if result.Goal == "" {
 		result.Goal = goal
 	}
+	telemetryProposals = result.Proposals
+	telemetryModel = result.Model
+	telemetryDetail = "ok"
 	writeJSON(w, http.StatusOK, result)
 	detail := "ok"
 	if !tokenAuth {

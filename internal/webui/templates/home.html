@@ -39,8 +39,8 @@
   <ol class="result-list" data-result-list></ol>
   {{else}}
   <ol class="result-list" data-result-list>
-    {{range $d.Hits}}
-    <li><a href="{{.URL}}"><span class="r-tool">{{.ToolName}}</span> <span class="r-cmd">{{.Command}}</span></a><div class="r-summary">{{.Summary}}</div></li>
+    {{range $i, $h := $d.Hits}}
+    <li><a href="{{$h.URL}}" data-search-result data-entry-id="{{$h.EntryID}}" data-position="{{inc $i}}"><span class="r-tool">{{$h.ToolName}}</span> <span class="r-cmd">{{$h.Command}}</span></a><div class="r-summary">{{$h.Summary}}</div></li>
     {{end}}
   </ol>
   <p class="note" data-result-empty{{if or (not $d.Queried) $d.Hits}} hidden{{end}}>No commands matched that search. Try different words.</p>

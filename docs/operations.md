@@ -77,6 +77,41 @@ Add `&token_id=<id>` to filter to one token. Audit rows contain status codes,
 durations, remote IPs, and safe detail strings, never token plaintext or
 provider keys.
 
+### Product telemetry
+
+Hosted website search and cast requests record product telemetry in the
+`telemetry_events` SQLite table. Offline CLI lookup and direct-mode casts with
+a caller-supplied provider key never reach this server and are not logged.
+Telemetry rows include request text (search query or cast goal), search tool
+filter, result count and top entry IDs, proposed cast entry IDs, model, status,
+duration, surface, authentication mode, token ID for authenticated casts, a
+truncated user agent, and a day-scoped visitor hash. The visitor hash is an
+HMAC of the client IP, user agent, and Accept-Language with a stored server
+secret and the current UTC day; it rotates daily and never uses cookies.
+Authorization headers, bearer tokens, provider keys, and common secret patterns
+pasted into a query or goal are redacted or never collected.
+
+`SPELLWEB_TELEMETRY` defaults to enabled; set it to `0` to disable collection.
+`SPELLWEB_TELEMETRY_RETENTION_DAYS` defaults to `90` and is pruned
+automatically when telemetry is recorded. The public privacy policy is served
+at `/privacy`; the UI links to it in the footer without blocking prompts.
+
+Inspect raw rows and aggregates with the admin token:
+
+```
+curl -fsS "$SPELLWEB_URL/admin/telemetry?limit=50" \
+  -H "Authorization: Bearer $SPELLWEB_ADMIN_TOKEN"
+curl -fsS "$SPELLWEB_URL/admin/telemetry?event=search&limit=50" \
+  -H "Authorization: Bearer $SPELLWEB_ADMIN_TOKEN"
+curl -fsS "$SPELLWEB_URL/admin/telemetry/summary?days=7&limit=20" \
+  -H "Authorization: Bearer $SPELLWEB_ADMIN_TOKEN"
+```
+
+The summary reports search counts, zero-result searches, search clicks, cast
+counts and success/failure counts, cast copies, top searches, top zero-result
+queries, top cast goals, top clicked entries, and model counts. Telemetry
+failures never fail user requests.
+
 ### Tuning cost controls
 
 The provider key is held by the server and is shared by every cast, including

@@ -15,17 +15,18 @@ import (
 
 // Default configuration values. They match docs/design.md.
 const (
-	DefaultAddr              = "127.0.0.1:8080"
-	DefaultDataDir           = "./spellweb-data"
-	DefaultSpellBin          = "spell"
-	DefaultPacks             = "git,curl,gh,docker"
-	DefaultLLMBaseURL        = "https://tokenharbor.ai/v1"
-	DefaultLLMModel          = "deepseek-v4.1-flash:free"
-	DefaultFallbackLLMModel  = "deepseek-v4-flash:free"
-	DefaultDailyCasts        = 50
-	DefaultPerMin            = 6
-	DefaultGlobalMaxInflight = 4
-	DefaultWebDailyCap       = 200
+	DefaultAddr                   = "127.0.0.1:8080"
+	DefaultDataDir                = "./spellweb-data"
+	DefaultSpellBin               = "spell"
+	DefaultPacks                  = "git,curl,gh,docker"
+	DefaultLLMBaseURL             = "https://tokenharbor.ai/v1"
+	DefaultLLMModel               = "deepseek-v4.1-flash:free"
+	DefaultFallbackLLMModel       = "deepseek-v4-flash:free"
+	DefaultDailyCasts             = 50
+	DefaultPerMin                 = 6
+	DefaultGlobalMaxInflight      = 4
+	DefaultWebDailyCap            = 200
+	DefaultTelemetryRetentionDays = 90
 )
 
 // Tunables that are not exposed as environment variables. They have sane
@@ -83,6 +84,13 @@ type Config struct {
 	// WebDailyCap is the global daily cap for web casts
 	// (SPELLWEB_WEB_DAILY_CAP).
 	WebDailyCap int
+	// Telemetry enables hosted product telemetry for website search and cast
+	// requests (SPELLWEB_TELEMETRY, enabled by default). Set it to 0 to
+	// disable telemetry collection.
+	Telemetry bool
+	// TelemetryRetentionDays is how many UTC days of telemetry rows are kept
+	// (SPELLWEB_TELEMETRY_RETENTION_DAYS, default 90).
+	TelemetryRetentionDays int
 
 	// ProviderTimeout bounds one upstream chat completion call.
 	ProviderTimeout time.Duration
@@ -166,6 +174,13 @@ func LoadConfigFrom(getenv func(string) string) (Config, error) {
 	if cfg.WebDailyCap, perr = envNonNegativeInt(getenv, "SPELLWEB_WEB_DAILY_CAP", DefaultWebDailyCap); perr != nil {
 		return Config{}, perr
 	}
+	if cfg.TelemetryRetentionDays, perr = envPositiveInt(getenv, "SPELLWEB_TELEMETRY_RETENTION_DAYS", DefaultTelemetryRetentionDays); perr != nil {
+		return Config{}, perr
+	}
+	cfg.Telemetry = true
+	if raw := strings.TrimSpace(getenv("SPELLWEB_TELEMETRY")); raw != "" {
+		cfg.Telemetry = parseBoolFlag(raw)
+	}
 	cfg.WebCast = parseBoolFlag(getenv("SPELLWEB_WEB_CAST"))
 	cfg.TrustProxy = parseBoolFlag(getenv("SPELLWEB_TRUST_PROXY"))
 	return cfg, nil
@@ -195,6 +210,12 @@ func (c Config) Validate() error {
 	}
 	if c.WebDailyCap < 0 {
 		return errors.New("config: WebDailyCap must be >= 0")
+	}
+	if c.TelemetryRetentionDays < 0 {
+		return errors.New("config: TelemetryRetentionDays must be >= 0")
+	}
+	if c.Telemetry && c.TelemetryRetentionDays <= 0 {
+		return errors.New("config: TelemetryRetentionDays must be positive when Telemetry is enabled")
 	}
 	if c.ProviderTimeout <= 0 {
 		return errors.New("config: ProviderTimeout must be positive")

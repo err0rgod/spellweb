@@ -40,7 +40,7 @@ func Accessible() error {
 	required := []string{
 		"templates/layout.html", "templates/home.html", "templates/tools.html",
 		"templates/tool.html", "templates/command.html", "templates/error.html",
-		"templates/install.html", "templates/docs.html",
+		"templates/install.html", "templates/docs.html", "templates/privacy.html",
 		"static/style.css", "static/webui.css", "static/app.js", "static/logo.svg",
 		"static/demos/demo-cast.mp4", "static/demos/demo-cast.gif",
 		"static/demos/demo-cast-poster.png", "static/demos/demo-search.gif",

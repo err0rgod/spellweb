@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
+	"spellweb/internal/store"
 	"spellweb/internal/webui"
 )
 
@@ -229,13 +231,37 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		CastEnabled: s.cfg.WebCast && s.cfg.ProviderKey != "",
 	}
 	if q != "" {
+		start := time.Now()
 		data.Queried = true
 		hits, err := s.searchHits(r.Context(), q, homeSearchLimit, "")
 		if err != nil {
-			s.logger.Printf("home: search %q: %v", q, err)
+			s.logger.Printf("home: search failed: %v", err)
 			data.SearchFailed = true
+			s.recordTelemetry(r, store.TelemetryEvent{
+				Event:      "search",
+				Surface:    "web",
+				Endpoint:   "/",
+				AuthMode:   "anonymous",
+				Query:      q,
+				Success:    false,
+				Status:     http.StatusOK,
+				DurationMS: msSince(start),
+				Detail:     "search failed",
+			})
 		} else {
 			data.Hits = hits
+			s.recordTelemetry(r, store.TelemetryEvent{
+				Event:       "search",
+				Surface:     "web",
+				Endpoint:    "/",
+				AuthMode:    "anonymous",
+				Query:       q,
+				ResultCount: len(hits),
+				TopEntries:  searchEntryIDs(hits),
+				Success:     true,
+				Status:      http.StatusOK,
+				DurationMS:  msSince(start),
+			})
 		}
 	}
 	s.render(w, r, http.StatusOK, "home.html", pageRender{
@@ -261,6 +287,15 @@ func (s *Server) handleDocsPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, http.StatusOK, "docs.html", pageRender{
 		Title:  "spell - docs",
 		Active: "docs",
+	})
+}
+
+// handlePrivacyPage renders the static privacy policy. It does not query the
+// spellbook or call the spell runner.
+func (s *Server) handlePrivacyPage(w http.ResponseWriter, r *http.Request) {
+	s.render(w, r, http.StatusOK, "privacy.html", pageRender{
+		Title:  "spell - privacy",
+		Active: "",
 	})
 }
 

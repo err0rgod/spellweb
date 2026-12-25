@@ -1,0 +1,44 @@
+{{define "privacy.html"}}{{template "head" .}}
+<div class="doc-layout">
+  <nav class="toc" aria-label="On this page">
+    <a href="#scope">Scope</a>
+    <a href="#data">Data</a>
+    <a href="#use">Use</a>
+    <a href="#retention">Retention</a>
+    <a href="#choices">Choices</a>
+  </nav>
+  <article>
+    <h1>Privacy</h1>
+    <p class="lede">Spell is offline-first. This policy covers only the hosted web app and hosted cast server.</p>
+
+    <section class="doc-section" id="scope">
+      <h2>Scope</h2>
+      <p>Offline CLI search, command lookup, completion, and cast with your own provider API key do not send data to this server. This policy applies when you use the website or the hosted cast server.</p>
+    </section>
+
+    <section class="doc-section" id="data">
+      <h2>Data collected</h2>
+      <p>For hosted search and cast requests, the server records the request text (search query or cast goal), search tool filter, result count, top matched spellbook entry IDs, proposed cast entry IDs, model name, status, timing, surface, and authentication mode. Token-authenticated requests are linked to the token ID, never the token plaintext. Passwords, bearer tokens, authorization headers, and provider API keys are never stored in telemetry.</p>
+      <p>The server also derives a rotating pseudonymous identifier from your IP address, browser user agent, and Accept-Language, combined with a server secret and the current UTC day. This groups requests from the same client for one day without using cookies or third-party tracking. Browser user agent text may be stored in truncated form. Common secret patterns pasted into a query or goal are redacted before storage.</p>
+      <p>Website clicks on search results and copy actions on cast steps are sent to the server as small events linked to the same request text and entry ID. Standard server and security logs may also record IP addresses, request paths, timestamps, status codes, and audit details for abuse prevention and operations.</p>
+    </section>
+
+    <section class="doc-section" id="use">
+      <h2>How it is used</h2>
+      <p>Telemetry is used to improve spellbook search ranking, cast retrieval and validation quality, reliability, capacity planning, and abuse prevention. It is not sold, used for advertising, or shared with third-party analytics services.</p>
+    </section>
+
+    <section class="doc-section" id="retention">
+      <h2>Retention</h2>
+      <p>Telemetry events are pruned after 90 days by default; the operator can configure a different retention window. Security audit records and server access logs are kept according to the operator's retention and rotation policy.</p>
+    </section>
+
+    <section class="doc-section" id="choices">
+      <h2>Choices and self-hosting</h2>
+      <p>Self-hosted operators can disable telemetry with <code>SPELLWEB_TELEMETRY=0</code> and can inspect or delete telemetry rows in the server's SQLite database. To request access or deletion on the public hosted instance, contact the operator through the project repository.</p>
+      <p>Do not paste secrets or sensitive credentials into search queries or cast goals.</p>
+      <p><a href="https://github.com/err0rgod/spellweb" rel="noopener noreferrer">Project repository</a></p>
+    </section>
+  </article>
+</div>
+{{template "foot" .}}{{end}}

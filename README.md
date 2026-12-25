@@ -48,6 +48,15 @@ for health checks, tuning `SPELLWEB_WEB_DAILY_CAP`,
 `SPELLWEB_GLOBAL_MAX_INFLIGHT`, and `SPELLWEB_WEB_CAST`, provider-side spend
 limits, fallback configuration, and per-token CLI quotas.
 
+Hosted search and cast requests also record product telemetry for ranking,
+validation quality, and reliability, with raw query and goal text redacted for
+common secret patterns. Offline CLI use and direct-mode casts with a
+caller-supplied provider key never reach the server and are not logged here.
+Admins can inspect recent rows at `GET /admin/telemetry` and aggregates at
+`GET /admin/telemetry/summary`; self-hosters can set `SPELLWEB_TELEMETRY=0`.
+See the [privacy page](https://spell.nirbhay.me/privacy) and
+[docs/operations.md](docs/operations.md#product-telemetry).
+
 ## Security
 
 - Provider keys and admin tokens stay on the server and are never committed or
@@ -72,4 +81,6 @@ limits, fallback configuration, and per-token CLI quotas.
   formatting, tests, and pull requests.
 - [SECURITY.md](SECURITY.md): private vulnerability reporting.
 - [LICENSE](LICENSE): MIT license.
-- The running web app serves `/install` and `/docs`.
+- Privacy policy: served by the web app at `/privacy` and sourced from
+  `internal/webui/templates/privacy.html`.
+- The running web app serves `/install`, `/docs`, and `/privacy`.

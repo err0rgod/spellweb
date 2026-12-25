@@ -27,6 +27,11 @@ type Server struct {
 	limiter *rateLimiter
 	now     func() time.Time
 
+	telemetrySalt      string
+	telemetryLimiter   *rateLimiter
+	telemetryMu        sync.Mutex
+	lastTelemetryPurge time.Time
+
 	sem   chan struct{}
 	mu    sync.RWMutex
 	mux   http.Handler
@@ -111,18 +116,33 @@ func New(cfg Config, opts Options) (*Server, error) {
 		}
 		return nil, err
 	}
-	s := &Server{
-		cfg:     cfg,
-		db:      db,
-		runner:  runner,
-		logger:  logger,
-		http:    client,
-		limiter: newRateLimiter(),
-		now:     now,
-		sem:     make(chan struct{}, cfg.GlobalMaxInflight),
-		pages:   pages,
+	telemetrySalt := ""
+	if cfg.Telemetry {
+		telemetrySalt, err = db.TelemetrySalt()
+		if err != nil {
+			if ownsStore {
+				db.Close()
+			}
+			return nil, err
+		}
 	}
-	s.limiter.now = now
+	limiter := newRateLimiter()
+	limiter.now = now
+	telemetryLimiter := newRateLimiter()
+	telemetryLimiter.now = now
+	s := &Server{
+		cfg:              cfg,
+		db:               db,
+		runner:           runner,
+		logger:           logger,
+		http:             client,
+		limiter:          limiter,
+		now:              now,
+		telemetrySalt:    telemetrySalt,
+		telemetryLimiter: telemetryLimiter,
+		sem:              make(chan struct{}, cfg.GlobalMaxInflight),
+		pages:            pages,
+	}
 	s.mux = s.routes()
 	return s, nil
 }
@@ -166,6 +186,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/tool/{tool}", s.handleAPITool)
 	mux.HandleFunc("GET /api/command/{id...}", s.handleAPICommand)
 	mux.HandleFunc("POST /api/cast", s.handleAPICast)
+	mux.HandleFunc("POST /api/telemetry", s.handleAPITelemetry)
 
 	mux.HandleFunc("POST /v1/cast", s.handleV1Cast)
 
@@ -174,12 +195,15 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("DELETE /admin/tokens/{id}", s.adminAuth(s.handleAdminRevokeToken))
 	mux.HandleFunc("GET /admin/audit", s.adminAuth(s.handleAdminAudit))
 	mux.HandleFunc("GET /admin/stats", s.adminAuth(s.handleAdminStats))
+	mux.HandleFunc("GET /admin/telemetry", s.adminAuth(s.handleAdminTelemetry))
+	mux.HandleFunc("GET /admin/telemetry/summary", s.adminAuth(s.handleAdminTelemetrySummary))
 
 	mux.HandleFunc("GET /tools", s.handleToolsPage)
 	mux.HandleFunc("GET /tools/{tool}", s.handleToolPage)
 	mux.HandleFunc("GET /command/{id...}", s.handleCommandPage)
 	mux.HandleFunc("GET /install", s.handleInstallPage)
 	mux.HandleFunc("GET /docs", s.handleDocsPage)
+	mux.HandleFunc("GET /privacy", s.handlePrivacyPage)
 	mux.HandleFunc("GET /robots.txt", s.handleRobots)
 	mux.Handle("GET /static/", staticHandler())
 
@@ -234,24 +258,52 @@ func (e *providerError) Error() string { return e.Detail }
 // the messages to the provider, and audits the attempt.
 func (s *Server) handleV1Cast(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
+	rec := &statusRecorder{ResponseWriter: w}
+	w = rec
 	ip := s.clientIP(r)
+
+	telemetryEvent := store.TelemetryEvent{
+		Event:    "cast",
+		Surface:  "api",
+		Endpoint: "/v1/cast",
+		AuthMode: "anonymous",
+	}
+	var telemetryQuery, telemetryDetail, telemetryModel string
+	defer func() {
+		telemetryEvent.Query = telemetryQuery
+		telemetryEvent.Detail = telemetryDetail
+		telemetryEvent.Model = telemetryModel
+		telemetryEvent.Status = rec.status
+		if telemetryEvent.Status == 0 {
+			telemetryEvent.Status = http.StatusOK
+		}
+		telemetryEvent.Success = telemetryEvent.Status >= 200 && telemetryEvent.Status < 300
+		telemetryEvent.DurationMS = msSince(start)
+		s.recordTelemetry(r, telemetryEvent)
+	}()
 
 	plaintext, ok := bearerToken(r)
 	if !ok {
+		telemetryDetail = "missing or invalid bearer token"
 		writeError(w, http.StatusUnauthorized, "missing or invalid bearer token")
 		s.audit(store.AuditEntry{TokenID: "", Action: "cast", Detail: "missing token", Status: http.StatusUnauthorized, DurationMS: msSince(start), RemoteIP: ip})
 		return
 	}
+	telemetryEvent.AuthMode = "token"
 	tok, err := s.db.AuthenticateToken(plaintext)
 	if err != nil {
 		switch {
 		case errors.Is(err, store.ErrTokenRevoked):
+			telemetryEvent.TokenID = tokenIDOf(tok)
+			telemetryDetail = "revoked token"
 			writeError(w, http.StatusForbidden, "token has been revoked")
 			s.audit(store.AuditEntry{TokenID: tokenIDOf(tok), Action: "cast", Detail: "revoked token", Status: http.StatusForbidden, DurationMS: msSince(start), RemoteIP: ip})
 		case errors.Is(err, store.ErrTokenNotFound):
+			telemetryDetail = "invalid token"
 			writeError(w, http.StatusUnauthorized, "invalid token")
 			s.audit(store.AuditEntry{TokenID: "", Action: "cast", Detail: "invalid token", Status: http.StatusUnauthorized, DurationMS: msSince(start), RemoteIP: ip})
 		default:
+			telemetryDetail = "auth error"
 			s.logger.Printf("auth error: %v", err)
 			writeError(w, http.StatusInternalServerError, "internal server error")
 			s.audit(store.AuditEntry{Action: "cast", Detail: "auth error", Status: http.StatusInternalServerError, DurationMS: msSince(start), RemoteIP: ip})
@@ -259,8 +311,10 @@ func (s *Server) handleV1Cast(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tokenID := tok.ID
+	telemetryEvent.TokenID = tokenID
 
 	if s.cfg.ProviderKey == "" {
+		telemetryDetail = "provider key not configured"
 		writeError(w, http.StatusServiceUnavailable, "cast is disabled on this server: provider key is not configured")
 		s.audit(store.AuditEntry{TokenID: tokenID, Action: "cast", Detail: "provider key not configured", Status: http.StatusServiceUnavailable, DurationMS: msSince(start), RemoteIP: ip})
 		return
@@ -272,18 +326,22 @@ func (s *Server) handleV1Cast(w http.ResponseWriter, r *http.Request) {
 		Model    string    `json:"model"`
 	}
 	if !decodeBody(w, r, maxCastBody, &body) {
+		telemetryDetail = "bad request body"
 		s.audit(store.AuditEntry{TokenID: tokenID, Action: "cast", Detail: "bad request body", Status: http.StatusBadRequest, DurationMS: msSince(start), RemoteIP: ip})
 		return
 	}
 	messages, err := validateCastRequest(body.Messages)
 	if err != nil {
+		telemetryDetail = "invalid messages"
 		writeError(w, http.StatusBadRequest, err.Error())
 		s.audit(store.AuditEntry{TokenID: tokenID, Action: "cast", Detail: "invalid messages", Status: http.StatusBadRequest, DurationMS: msSince(start), RemoteIP: ip})
 		return
 	}
+	telemetryQuery = lastUserMessageQuery(messages)
 
 	// Per-token per-minute token bucket.
 	if !s.limiter.allowToken(tokenID, tok.PerMin) {
+		telemetryDetail = "rate limited"
 		writeError(w, http.StatusTooManyRequests, "rate limit exceeded; try again shortly")
 		s.audit(store.AuditEntry{TokenID: tokenID, Action: "cast", Detail: "rate limited", Status: http.StatusTooManyRequests, DurationMS: msSince(start), RemoteIP: ip})
 		return
@@ -294,12 +352,14 @@ func (s *Server) handleV1Cast(w http.ResponseWriter, r *http.Request) {
 	day := s.today()
 	allowed, _, err := s.db.IncrementTokenCast(tokenID, day, tok.DailyCasts)
 	if err != nil {
+		telemetryDetail = "quota store error"
 		s.logger.Printf("quota error: %v", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		s.audit(store.AuditEntry{TokenID: tokenID, Action: "cast", Detail: "quota store error", Status: http.StatusInternalServerError, DurationMS: msSince(start), RemoteIP: ip})
 		return
 	}
 	if !allowed {
+		telemetryDetail = "quota exceeded"
 		writeError(w, http.StatusForbidden, "daily cast quota exceeded")
 		s.audit(store.AuditEntry{TokenID: tokenID, Action: "cast", Detail: "quota exceeded", Status: http.StatusForbidden, DurationMS: msSince(start), RemoteIP: ip})
 		return
@@ -307,7 +367,11 @@ func (s *Server) handleV1Cast(w http.ResponseWriter, r *http.Request) {
 
 	release, ok := s.acquireGlobal(r.Context())
 	if !ok {
-		_ = s.db.DecrementTokenCast(tokenID, day)
+		tokenRefund := s.db.DecrementTokenCast(tokenID, day)
+		if tokenRefund != nil {
+			s.logger.Printf("quota refund error: %v", tokenRefund)
+		}
+		telemetryDetail = "global concurrency limit"
 		writeError(w, http.StatusTooManyRequests, "too many concurrent cast requests; try again shortly")
 		s.audit(store.AuditEntry{TokenID: tokenID, Action: "cast", Detail: "global concurrency limit", Status: http.StatusTooManyRequests, DurationMS: msSince(start), RemoteIP: ip})
 		return
@@ -329,12 +393,14 @@ func (s *Server) handleV1Cast(w http.ResponseWriter, r *http.Request) {
 		if perr.Public != "" {
 			public = perr.Public
 		}
+		telemetryDetail = "provider error: " + perr.Detail
 		s.logger.Printf("provider error status=%d detail=%s", perr.Status, perr.Detail)
 		writeError(w, status, public)
 		s.audit(store.AuditEntry{TokenID: tokenID, Action: "cast", Detail: "provider error: " + perr.Detail, Status: status, DurationMS: msSince(start), RemoteIP: ip})
 		return
 	}
-
+	telemetryModel = usedModel
+	telemetryDetail = "ok"
 	writeJSON(w, http.StatusOK, map[string]string{"content": resp, "model": usedModel})
 	s.audit(store.AuditEntry{TokenID: tokenID, Action: "cast", Detail: "ok", Status: http.StatusOK, DurationMS: msSince(start), RemoteIP: ip})
 }

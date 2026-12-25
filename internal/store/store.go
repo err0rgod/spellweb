@@ -14,6 +14,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -72,6 +73,57 @@ type AuditEntry struct {
 	RemoteIP   string `json:"remote_ip"`
 }
 
+// TelemetryEvent is one product telemetry row for a hosted search or cast
+// request. Query holds the search text or cast goal after secret redaction.
+// TopEntries and SelectedArgv are stored as JSON arrays and never contain
+// tokens, authorization headers, or provider API keys.
+type TelemetryEvent struct {
+	ID           int64    `json:"id"`
+	TS           string   `json:"ts"`
+	Event        string   `json:"event"`
+	Surface      string   `json:"surface"`
+	Endpoint     string   `json:"endpoint"`
+	AuthMode     string   `json:"auth_mode"`
+	TokenID      string   `json:"token_id,omitempty"`
+	VisitorHash  string   `json:"visitor_hash,omitempty"`
+	UserAgent    string   `json:"user_agent,omitempty"`
+	Query        string   `json:"query,omitempty"`
+	ToolFilter   string   `json:"tool_filter,omitempty"`
+	ResultCount  int      `json:"result_count"`
+	TopEntries   []string `json:"top_entries,omitempty"`
+	ClickedEntry string   `json:"clicked_entry,omitempty"`
+	SelectedArgv []string `json:"selected_argv,omitempty"`
+	Position     int      `json:"position,omitempty"`
+	Success      bool     `json:"success"`
+	Status       int      `json:"status"`
+	DurationMS   int64    `json:"duration_ms"`
+	Model        string   `json:"model,omitempty"`
+	Detail       string   `json:"detail,omitempty"`
+}
+
+// TelemetryTerm is one counted term in a telemetry summary.
+type TelemetryTerm struct {
+	Term  string `json:"term"`
+	Count int    `json:"count"`
+}
+
+// TelemetrySummary aggregates telemetry rows since a UTC YYYY-MM-DD day.
+type TelemetrySummary struct {
+	Since              string          `json:"since"`
+	Searches           int             `json:"searches"`
+	ZeroResultSearches int             `json:"zero_result_searches"`
+	SearchClicks       int             `json:"search_clicks"`
+	Casts              int             `json:"casts"`
+	CastSuccesses      int             `json:"cast_successes"`
+	CastFailures       int             `json:"cast_failures"`
+	CastCopies         int             `json:"cast_copies"`
+	TopSearches        []TelemetryTerm `json:"top_searches"`
+	ZeroResultQueries  []TelemetryTerm `json:"zero_result_queries"`
+	TopCastGoals       []TelemetryTerm `json:"top_cast_goals"`
+	TopClickedEntries  []TelemetryTerm `json:"top_clicked_entries"`
+	Models             []TelemetryTerm `json:"models"`
+}
+
 // Store wraps the SQLite database. All access is serialized through a single
 // connection, which together with WAL and a busy timeout keeps concurrent
 // HTTP handlers safe.
@@ -113,6 +165,36 @@ CREATE TABLE IF NOT EXISTS casts_per_day (
 	count INTEGER NOT NULL DEFAULT 0,
 	PRIMARY KEY (token_id, day)
 );
+CREATE TABLE IF NOT EXISTS settings (
+	key TEXT PRIMARY KEY,
+	value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS telemetry_events (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	ts TEXT NOT NULL,
+	event TEXT NOT NULL,
+	surface TEXT NOT NULL DEFAULT '',
+	endpoint TEXT NOT NULL DEFAULT '',
+	auth_mode TEXT NOT NULL DEFAULT '',
+	token_id TEXT NOT NULL DEFAULT '',
+	visitor_hash TEXT NOT NULL DEFAULT '',
+	user_agent TEXT NOT NULL DEFAULT '',
+	query TEXT NOT NULL DEFAULT '',
+	tool_filter TEXT NOT NULL DEFAULT '',
+	result_count INTEGER NOT NULL DEFAULT 0,
+	top_entries TEXT NOT NULL DEFAULT '',
+	clicked_entry TEXT NOT NULL DEFAULT '',
+	selected_argv TEXT NOT NULL DEFAULT '',
+	position INTEGER NOT NULL DEFAULT 0,
+	success INTEGER NOT NULL DEFAULT 1,
+	status INTEGER NOT NULL DEFAULT 0,
+	duration_ms INTEGER NOT NULL DEFAULT 0,
+	model TEXT NOT NULL DEFAULT '',
+	detail TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_telemetry_ts ON telemetry_events(ts);
+CREATE INDEX IF NOT EXISTS idx_telemetry_event_ts ON telemetry_events(event, ts);
+CREATE INDEX IF NOT EXISTS idx_telemetry_visitor ON telemetry_events(visitor_hash, ts);
 `
 
 // Init opens (creating if needed) the SQLite database at
@@ -584,6 +666,263 @@ func (s *Store) ListAudit(limit int, tokenID string) ([]AuditEntry, error) {
 		return nil, fmt.Errorf("store: iterate audit: %w", err)
 	}
 	return entries, nil
+}
+
+// TelemetrySalt returns the stable per-database HMAC key used to derive
+// rotating visitor hashes. The value is generated once and stored in the
+// settings table; it is never exposed through the API or logs.
+func (s *Store) TelemetrySalt() (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	const key = "telemetry_salt"
+	var value string
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, key).Scan(&value)
+	if err == nil && value != "" {
+		return value, nil
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", fmt.Errorf("store: read telemetry salt: %w", err)
+	}
+	raw, err := randomBytes(32)
+	if err != nil {
+		return "", fmt.Errorf("store: generate telemetry salt: %w", err)
+	}
+	value = hex.EncodeToString(raw)
+	if _, err := s.db.ExecContext(ctx,
+		`INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO NOTHING`, key, value,
+	); err != nil {
+		return "", fmt.Errorf("store: store telemetry salt: %w", err)
+	}
+	// Re-read so concurrent writers converge on the stored value.
+	if err := s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, key).Scan(&value); err != nil {
+		return "", fmt.Errorf("store: reload telemetry salt: %w", err)
+	}
+	return value, nil
+}
+
+func encodeTelemetryStrings(values []string) string {
+	if len(values) == 0 {
+		return ""
+	}
+	raw, err := json.Marshal(values)
+	if err != nil {
+		return ""
+	}
+	return string(raw)
+}
+
+func decodeTelemetryStrings(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var values []string
+	if err := json.Unmarshal([]byte(raw), &values); err != nil {
+		return nil
+	}
+	return values
+}
+
+// RecordTelemetry inserts one product telemetry row. If entry.TS is empty the
+// current UTC time is used. Event must be non-empty and at most 64 characters.
+func (s *Store) RecordTelemetry(entry TelemetryEvent) (TelemetryEvent, error) {
+	entry.Event = strings.TrimSpace(entry.Event)
+	if entry.Event == "" || len(entry.Event) > 64 {
+		return TelemetryEvent{}, fmt.Errorf("%w: telemetry event must be 1 to 64 characters", ErrInvalidInput)
+	}
+	if entry.TS == "" {
+		entry.TS = s.timestamp()
+	}
+	success := 0
+	if entry.Success {
+		success = 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	res, err := s.db.ExecContext(ctx, `INSERT INTO telemetry_events
+		(ts, event, surface, endpoint, auth_mode, token_id, visitor_hash, user_agent, query, tool_filter,
+		 result_count, top_entries, clicked_entry, selected_argv, position, success, status, duration_ms, model, detail)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		entry.TS, entry.Event, entry.Surface, entry.Endpoint, entry.AuthMode, entry.TokenID,
+		entry.VisitorHash, entry.UserAgent, entry.Query, entry.ToolFilter, entry.ResultCount,
+		encodeTelemetryStrings(entry.TopEntries), entry.ClickedEntry, encodeTelemetryStrings(entry.SelectedArgv),
+		entry.Position, success, entry.Status, entry.DurationMS, entry.Model, entry.Detail,
+	)
+	if err != nil {
+		return TelemetryEvent{}, fmt.Errorf("store: insert telemetry: %w", err)
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return TelemetryEvent{}, fmt.Errorf("store: telemetry id: %w", err)
+	}
+	entry.ID = id
+	return entry, nil
+}
+
+// ListTelemetry returns telemetry rows ordered newest first. limit defaults to
+// 100 when non-positive and is capped at 500. When event is non-empty only
+// rows for that event are returned.
+func (s *Store) ListTelemetry(limit int, event string) ([]TelemetryEvent, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	if limit > 500 {
+		limit = 500
+	}
+	event = strings.TrimSpace(event)
+	if len(event) > 64 {
+		return nil, fmt.Errorf("%w: telemetry event filter is too long", ErrInvalidInput)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	query := `SELECT id, ts, event, surface, endpoint, auth_mode, token_id, visitor_hash, user_agent,
+		query, tool_filter, result_count, top_entries, clicked_entry, selected_argv, position,
+		success, status, duration_ms, model, detail
+		FROM telemetry_events`
+	var args []any
+	if event != "" {
+		query += ` WHERE event = ?`
+		args = append(args, event)
+	}
+	query += ` ORDER BY id DESC LIMIT ?`
+	args = append(args, limit)
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("store: list telemetry: %w", err)
+	}
+	defer rows.Close()
+	events := make([]TelemetryEvent, 0)
+	for rows.Next() {
+		e, err := scanTelemetry(rows)
+		if err != nil {
+			return nil, fmt.Errorf("store: scan telemetry: %w", err)
+		}
+		events = append(events, e)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: iterate telemetry: %w", err)
+	}
+	return events, nil
+}
+
+func scanTelemetry(sc rowScanner) (TelemetryEvent, error) {
+	var e TelemetryEvent
+	var success int
+	var topEntries, selectedArgv string
+	if err := sc.Scan(&e.ID, &e.TS, &e.Event, &e.Surface, &e.Endpoint, &e.AuthMode, &e.TokenID,
+		&e.VisitorHash, &e.UserAgent, &e.Query, &e.ToolFilter, &e.ResultCount, &topEntries,
+		&e.ClickedEntry, &selectedArgv, &e.Position, &success, &e.Status, &e.DurationMS,
+		&e.Model, &e.Detail); err != nil {
+		return TelemetryEvent{}, err
+	}
+	e.Success = success != 0
+	e.TopEntries = decodeTelemetryStrings(topEntries)
+	e.SelectedArgv = decodeTelemetryStrings(selectedArgv)
+	return e, nil
+}
+
+// PurgeTelemetryBefore deletes telemetry rows with timestamps before the UTC
+// YYYY-MM-DD cutoff and returns the number of deleted rows.
+func (s *Store) PurgeTelemetryBefore(cutoff string) (int64, error) {
+	cutoff = strings.TrimSpace(cutoff)
+	if _, _, err := dayRange(cutoff); err != nil {
+		return 0, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	res, err := s.db.ExecContext(ctx, `DELETE FROM telemetry_events WHERE ts < ?`, cutoff)
+	if err != nil {
+		return 0, fmt.Errorf("store: purge telemetry: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("store: purge telemetry rows: %w", err)
+	}
+	return n, nil
+}
+
+// TelemetrySummary aggregates telemetry rows with ts on or after the UTC
+// YYYY-MM-DD since day. limit bounds each top-N list and defaults to 20 when
+// non-positive, capped at 100.
+func (s *Store) TelemetrySummary(since string, limit int) (TelemetrySummary, error) {
+	since = strings.TrimSpace(since)
+	if _, _, err := dayRange(since); err != nil {
+		return TelemetrySummary{}, err
+	}
+	if limit <= 0 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	summary := TelemetrySummary{
+		Since:             since,
+		TopSearches:       []TelemetryTerm{},
+		ZeroResultQueries: []TelemetryTerm{},
+		TopCastGoals:      []TelemetryTerm{},
+		TopClickedEntries: []TelemetryTerm{},
+		Models:            []TelemetryTerm{},
+	}
+	err := s.db.QueryRowContext(ctx, `SELECT
+		COALESCE(SUM(CASE WHEN event = 'search' THEN 1 ELSE 0 END), 0),
+		COALESCE(SUM(CASE WHEN event = 'search' AND result_count = 0 THEN 1 ELSE 0 END), 0),
+		COALESCE(SUM(CASE WHEN event = 'search_click' THEN 1 ELSE 0 END), 0),
+		COALESCE(SUM(CASE WHEN event = 'cast' THEN 1 ELSE 0 END), 0),
+		COALESCE(SUM(CASE WHEN event = 'cast' AND success = 1 THEN 1 ELSE 0 END), 0),
+		COALESCE(SUM(CASE WHEN event = 'cast' AND success = 0 THEN 1 ELSE 0 END), 0),
+		COALESCE(SUM(CASE WHEN event = 'cast_copy' THEN 1 ELSE 0 END), 0)
+		FROM telemetry_events WHERE ts >= ?`, since).Scan(
+		&summary.Searches, &summary.ZeroResultSearches, &summary.SearchClicks,
+		&summary.Casts, &summary.CastSuccesses, &summary.CastFailures, &summary.CastCopies,
+	)
+	if err != nil {
+		return TelemetrySummary{}, fmt.Errorf("store: telemetry summary counts: %w", err)
+	}
+	queries := []struct {
+		dst   *[]TelemetryTerm
+		query string
+		args  []any
+	}{
+		{&summary.TopSearches, `SELECT query, COUNT(*) AS n FROM telemetry_events
+			WHERE ts >= ? AND event = 'search' AND query <> '' GROUP BY query ORDER BY n DESC, query ASC LIMIT ?`, []any{since, limit}},
+		{&summary.ZeroResultQueries, `SELECT query, COUNT(*) AS n FROM telemetry_events
+			WHERE ts >= ? AND event = 'search' AND result_count = 0 AND query <> '' GROUP BY query ORDER BY n DESC, query ASC LIMIT ?`, []any{since, limit}},
+		{&summary.TopCastGoals, `SELECT query, COUNT(*) AS n FROM telemetry_events
+			WHERE ts >= ? AND event = 'cast' AND query <> '' GROUP BY query ORDER BY n DESC, query ASC LIMIT ?`, []any{since, limit}},
+		{&summary.TopClickedEntries, `SELECT clicked_entry, COUNT(*) AS n FROM telemetry_events
+			WHERE ts >= ? AND event IN ('search_click', 'cast_copy') AND clicked_entry <> '' GROUP BY clicked_entry ORDER BY n DESC, clicked_entry ASC LIMIT ?`, []any{since, limit}},
+		{&summary.Models, `SELECT model, COUNT(*) AS n FROM telemetry_events
+			WHERE ts >= ? AND event = 'cast' AND model <> '' GROUP BY model ORDER BY n DESC, model ASC LIMIT ?`, []any{since, limit}},
+	}
+	for _, q := range queries {
+		items, err := s.topTelemetryTerms(ctx, q.query, q.args...)
+		if err != nil {
+			return TelemetrySummary{}, err
+		}
+		*q.dst = items
+	}
+	return summary, nil
+}
+
+func (s *Store) topTelemetryTerms(ctx context.Context, query string, args ...any) ([]TelemetryTerm, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("store: telemetry summary query: %w", err)
+	}
+	defer rows.Close()
+	terms := make([]TelemetryTerm, 0)
+	for rows.Next() {
+		var t TelemetryTerm
+		if err := rows.Scan(&t.Term, &t.Count); err != nil {
+			return nil, fmt.Errorf("store: scan telemetry term: %w", err)
+		}
+		terms = append(terms, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: iterate telemetry terms: %w", err)
+	}
+	return terms, nil
 }
 
 type rowScanner interface {

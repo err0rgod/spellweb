@@ -150,6 +150,8 @@ semantics and the samples in `.env.example` and
 | `SPELLWEB_GLOBAL_MAX_INFLIGHT` | `4` | Concurrent cast requests across the server. |
 | `SPELLWEB_WEB_CAST` | empty | Set `1` to enable anonymous `POST /api/cast` (web and hosted CLI cast). Token-authenticated `/api/cast` still works when off. |
 | `SPELLWEB_WEB_DAILY_CAP` | `200` | Global daily cap for anonymous web cast when enabled. |
+| `SPELLWEB_TELEMETRY` | `1` | Hosted product telemetry for website search and cast requests. Set `0` to disable. |
+| `SPELLWEB_TELEMETRY_RETENTION_DAYS` | `90` | UTC days of telemetry rows kept before pruning. |
 | `SPELL_VERSION` | `v1.0.2` | Compose build argument only: spell CLI release embedded in the image. |
 
 The container image also sets `HOME=/home/spell`, `XDG_CACHE_HOME=/data/cache`,
@@ -160,11 +162,14 @@ The systemd unit sets `HOME`, `XDG_CACHE_HOME`, and `XDG_CONFIG_HOME` to
 ## Monitoring and cost controls
 
 Use `GET /admin/stats` with the admin bearer token for current UTC day
-counters, cast caps, token counts, and audit success/failure counts, and
-`GET /admin/audit` for recent audit rows. Tune `SPELLWEB_WEB_CAST`,
-`SPELLWEB_WEB_DAILY_CAP`, and `SPELLWEB_GLOBAL_MAX_INFLIGHT`, set a
-provider-side spend limit in the TokenHarbor dashboard, and issue per-token
-quotas through `POST /admin/tokens` as described in
+counters, cast caps, token counts, and audit success/failure counts,
+`GET /admin/audit` for recent audit rows, and `GET /admin/telemetry` plus
+`GET /admin/telemetry/summary` for hosted search and cast product telemetry.
+Tune `SPELLWEB_WEB_CAST`, `SPELLWEB_WEB_DAILY_CAP`,
+`SPELLWEB_GLOBAL_MAX_INFLIGHT`, `SPELLWEB_TELEMETRY`, and
+`SPELLWEB_TELEMETRY_RETENTION_DAYS`, set a provider-side spend limit in the
+TokenHarbor dashboard, and issue per-token quotas through `POST /admin/tokens`
+as described in
 [operations.md](operations.md#hosted-cast-operations-monitoring-and-cost).
 
 ## Generating an admin token

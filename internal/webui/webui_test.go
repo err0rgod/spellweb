@@ -127,7 +127,8 @@ type testPage struct {
 
 func testFuncs() template.FuncMap {
 	return template.FuncMap{
-		"join": func(items []string, sep string) string { return strings.Join(items, sep) },
+		"asset": func(name string) string { return "/static/" + name },
+		"join":  func(items []string, sep string) string { return strings.Join(items, sep) },
 		"deref": func(s *string) string {
 			if s == nil {
 				return ""

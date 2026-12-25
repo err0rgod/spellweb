@@ -55,8 +55,8 @@ func TestWriteStaticSite(t *testing.T) {
 		if !strings.Contains(page, staticSiteMarker) {
 			t.Errorf("%s missing static marker", name)
 		}
-		if !strings.Contains(page, `src="/static/app.js"`) {
-			t.Errorf("%s missing app.js script", name)
+		if !strings.Contains(page, `src="/static/app.js?v=`) {
+			t.Errorf("%s missing fingerprinted app.js script", name)
 		}
 	}
 	home := read("index.html")

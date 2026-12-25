@@ -1,130 +1,158 @@
 {{define "home.html"}}{{template "head" .}}
 {{$d := .Data}}
-<section class="hero{{if $d.Queried}} hero-compact{{end}}">
-  <div class="hero-inner">
-    <h1>Look up real CLI commands.</h1>
-    <p class="lede">Search 11,997 commands offline, or ask in plain English with flags checked against real CLI help.</p>
-
-    <form class="ask-form" action="/" method="get" role="search"{{if $d.CastEnabled}} data-cast-form{{else}} data-search-form{{end}}>
-      <span class="ask-prompt" aria-hidden="true">$</span>
-      <input type="search" name="q" value="{{.Query}}" placeholder="undo last commit" aria-label="Ask for a command" autocomplete="off" spellcheck="false" data-suggest>
-      <button type="submit">Ask</button>
-      <ul class="suggest-list" data-suggest-list hidden></ul>
-    </form>
-
-    <div class="prompt-examples" aria-label="Example prompts">
-      <a class="prompt-link" href="/?q=undo+last+commit" data-example-fill="undo last commit">undo last commit</a>
-      <a class="prompt-link" href="/?q=purge+cloudflare+cache" data-example-fill="purge cloudflare cache">purge cloudflare cache</a>
-      <a class="prompt-link" href="/?q=restart+a+docker+container" data-example-fill="restart a docker container">restart a docker container</a>
+<section class="band hero{{if $d.Queried}} hero-compact{{end}}">
+  <div class="frame hero-frame">
+    <div class="hero-copy">
+      <h1>A grounded command companion.</h1>
+      <p class="lede">Search 11,997 commands offline, or ask in plain English with every flag checked against real CLI help.</p>
+      <div class="hero-actions">
+        <a class="btn-accent btn-lg" href="/install">Install</a>
+        <a class="hero-doc-link" href="/docs">Documentation <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 11.5 11.5 4.5M5.5 4.5h6v6"/></svg></a>
+      </div>
     </div>
 
-    {{if $d.CastEnabled}}
-    <div class="answer" data-cast-result hidden aria-live="polite"></div>
-    <noscript><p class="hint">JavaScript is off. Submitting searches commands instead.</p></noscript>
-    {{end}}
+    <div class="prompt-window">
+      <div class="prompt-window-bar">
+        <span class="win-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="win-title">spell</span>
+        <span class="win-spacer" aria-hidden="true"></span>
+      </div>
+      <div class="prompt-window-body">
+        <form class="ask-form" action="/" method="get" role="search"{{if $d.CastEnabled}} data-cast-form{{else}} data-search-form{{end}}>
+          <span class="ask-prompt" aria-hidden="true">$</span>
+          <input type="search" name="q" value="{{.Query}}" placeholder="undo last commit" aria-label="Ask for a command" autocomplete="off" spellcheck="false" data-suggest>
+          <button type="submit" class="btn-accent">Ask</button>
+          <ul class="suggest-list" data-suggest-list hidden></ul>
+        </form>
+
+        <div class="prompt-examples" aria-label="Example prompts">
+          <a class="prompt-link" href="/?q=undo+last+commit" data-example-fill="undo last commit">undo last commit</a>
+          <a class="prompt-link" href="/?q=purge+cloudflare+cache" data-example-fill="purge cloudflare cache">purge cloudflare cache</a>
+          <a class="prompt-link" href="/?q=restart+a+docker+container" data-example-fill="restart a docker container">restart a docker container</a>
+        </div>
+
+        {{if $d.CastEnabled}}
+        <div class="answer" data-cast-result hidden aria-live="polite"></div>
+        <noscript><p class="hint">JavaScript is off. Submitting searches commands instead.</p></noscript>
+        {{end}}
+      </div>
+    </div>
   </div>
 </section>
 
 {{if or $d.Queried (not $d.CastEnabled)}}
-<section class="results" data-results aria-label="Search results"{{if not $d.Queried}} hidden{{end}}>
-  <h2>Results</h2>
-  <p class="note" data-result-loading hidden>Searching...</p>
-  {{if and $d.Queried $d.SearchFailed}}
-  <p class="note" data-result-empty>Search is unavailable right now.</p>
-  <ol class="result-list" data-result-list></ol>
-  {{else}}
-  <ol class="result-list" data-result-list>
-    {{range $i, $h := $d.Hits}}
-    <li><a href="{{$h.URL}}" data-search-result data-entry-id="{{$h.EntryID}}" data-position="{{inc $i}}"><span class="r-tool">{{$h.ToolName}}</span> <span class="r-cmd">{{$h.Command}}</span></a><div class="r-summary">{{$h.Summary}}</div></li>
+<section class="band results" data-results aria-label="Search results"{{if not $d.Queried}} hidden{{end}}>
+  <div class="frame section-pad">
+    <h2>Results</h2>
+    <p class="note" data-result-loading hidden>Searching...</p>
+    {{if and $d.Queried $d.SearchFailed}}
+    <p class="note" data-result-empty>Search is unavailable right now.</p>
+    <ol class="result-list" data-result-list></ol>
+    {{else}}
+    <ol class="result-list" data-result-list>
+      {{range $i, $h := $d.Hits}}
+      <li><a href="{{$h.URL}}" data-search-result data-entry-id="{{$h.EntryID}}" data-position="{{inc $i}}"><span class="r-tool">{{$h.ToolName}}</span> <span class="r-cmd">{{$h.Command}}</span></a><div class="r-summary">{{$h.Summary}}</div></li>
+      {{end}}
+    </ol>
+    <p class="note" data-result-empty{{if or (not $d.Queried) $d.Hits}} hidden{{end}}>No commands matched that search. Try different words.</p>
     {{end}}
-  </ol>
-  <p class="note" data-result-empty{{if or (not $d.Queried) $d.Hits}} hidden{{end}}>No commands matched that search. Try different words.</p>
-  {{end}}
+  </div>
 </section>
 {{end}}
 
-<section class="home-section" id="demos" aria-labelledby="demos-title">
-  <h2 id="demos-title">In the terminal</h2>
-
-  <figure class="demo-figure">
-    <div class="demo-frame">
-      <video controls preload="none" playsinline poster="/static/demos/demo-poster.png" width="1280" height="720" aria-label="Silent terminal workflow demo of Spell offline search, command anatomy, Tab completion, and a grounded cast plan">
-        <source src="/static/demos/demo.mp4" type="video/mp4">
-        <a href="/static/demos/demo.mp4">Download the Spell terminal demo video</a>
-      </video>
-    </div>
-    <figcaption class="demo-caption">Offline search, command anatomy, Tab completion, and a grounded cast plan. <code>spell cast "create a github release, upload an asset, and purge cloudflare cache"</code></figcaption>
-  </figure>
-</section>
-
-<section class="home-section" aria-labelledby="how-title">
-  <h2 id="how-title">How it works</h2>
-  <div class="how-grid">
-    <div class="how-item">
-      <h3>Local spellbook</h3>
-      <p>Commands, flags, and examples come from SQLite FTS5 packs. Search and completion run offline.</p>
-    </div>
-    <div class="how-item">
-      <h3>Checked flags</h3>
-      <p>Cast verifies every tool, subcommand, and flag against the spellbook and blocks unfilled <code>&lt;placeholders&gt;</code>.</p>
-    </div>
-    <div class="how-item">
-      <h3>Argv execution</h3>
-      <p>Commands run directly without a shell. Destructive commands require typed confirmation.</p>
+<section class="band supported-band" aria-labelledby="packs-title">
+  <div class="frame supported-frame">
+    <h2 id="packs-title" class="rail-label">Supported tools</h2>
+    <div class="supported-body">
+      <p class="tool-showcase">
+        <a href="/?q=aws">AWS</a>
+        <a href="/?q=docker">Docker</a>
+        <a href="/?q=kubectl">Kubernetes</a>
+        <a href="/?q=gh">GitHub</a>
+        <a href="/?q=terraform">Terraform</a>
+        <a href="/?q=cloudflare">Cloudflare</a>
+        <a href="/?q=git">git</a>
+        <a href="/?q=curl">curl</a>
+        <a href="/?q=gcloud">gcloud</a>
+        <a href="/?q=az">Azure</a>
+        <a href="/?q=stripe">Stripe</a>
+        <a href="/?q=vercel">Vercel</a>
+        <a class="tools-more" href="/tools">and 7 more</a>
+      </p>
+      <p class="tool-extra">Also indexed: <a href="/?q=flyctl">flyctl</a>, <a href="/?q=helm">helm</a>, <a href="/?q=netlify">netlify</a>, <a href="/?q=railway">railway</a>, <a href="/?q=rclone">rclone</a>, <a href="/?q=render">render</a>, and <a href="/?q=supabase">supabase</a>.</p>
     </div>
   </div>
 </section>
 
-<section class="home-section" aria-labelledby="packs-title">
-  <div class="bottom-grid">
-    <div class="packs-col">
-      <div class="section-row">
-        <h2 id="packs-title">Tool packs</h2>
-        <a class="section-link" href="/tools">All tools</a>
+<section class="band home-section" id="demos" aria-labelledby="demos-title">
+  <div class="frame section-pad">
+    <div class="section-row">
+      <div>
+        <h2 id="demos-title">In the terminal</h2>
+        <p class="section-sub">Offline search, command anatomy, Tab completion, and a grounded cast plan.</p>
       </div>
-      <ul class="pack-index">
-        <li><a href="/?q=aws">aws</a></li>
-        <li><a href="/?q=az">az</a></li>
-        <li><a href="/?q=cloudflare">cloudflare</a></li>
-        <li><a href="/?q=curl">curl</a></li>
-        <li><a href="/?q=docker">docker</a></li>
-        <li><a href="/?q=flyctl">flyctl</a></li>
-        <li><a href="/?q=gcloud">gcloud</a></li>
-        <li><a href="/?q=gh">gh</a></li>
-        <li><a href="/?q=git">git</a></li>
-        <li><a href="/?q=helm">helm</a></li>
-        <li><a href="/?q=kubectl">kubectl</a></li>
-        <li><a href="/?q=netlify">netlify</a></li>
-        <li><a href="/?q=railway">railway</a></li>
-        <li><a href="/?q=rclone">rclone</a></li>
-        <li><a href="/?q=render">render</a></li>
-        <li><a href="/?q=stripe">stripe</a></li>
-        <li><a href="/?q=supabase">supabase</a></li>
-        <li><a href="/?q=terraform">terraform</a></li>
-        <li><a href="/?q=vercel">vercel</a></li>
-      </ul>
-      <p class="note">Bootstrap packs: <code>git</code> and <code>curl</code>. Add more with <code>spell add</code>.</p>
+      <a class="accent-link" href="/tools">Browse tools <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9M8.5 4l4 4-4 4"/></svg></a>
     </div>
 
-    <div class="install">
-      <div class="section-row">
-        <h2>Install</h2>
-        <a class="section-link" href="/install">Install guide</a>
+    <figure class="demo-figure">
+      <div class="demo-frame">
+        <video controls preload="none" playsinline poster="/static/demos/demo-poster.png" width="1280" height="720" aria-label="Silent terminal workflow demo of Spell offline search, command anatomy, Tab completion, and a grounded cast plan">
+          <source src="/static/demos/demo.mp4" type="video/mp4">
+          <a href="/static/demos/demo.mp4">Download the Spell terminal demo video</a>
+        </video>
       </div>
-      <div class="quick-install" data-os-switcher>
-        <div class="os-tabs" role="tablist" aria-label="Installer platform">
-          <button type="button" class="os-tab active" role="tab" aria-selected="true" aria-controls="qi-unix" data-os-tab="unix">macOS / Linux</button>
-          <button type="button" class="os-tab" role="tab" aria-selected="false" aria-controls="qi-win" data-os-tab="win" tabindex="-1">Windows</button>
-        </div>
-        <div class="install-row" id="qi-unix" data-os-panel="unix">
-          <div class="code-box"><code id="install-unix">curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh</code></div>
-          <button type="button" class="copy-button" data-copy-target="#install-unix" hidden>Copy</button>
-        </div>
-        <div class="install-row" id="qi-win" data-os-panel="win" hidden>
-          <div class="code-box"><code id="install-win">irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex</code></div>
-          <button type="button" class="copy-button" data-copy-target="#install-win" hidden>Copy</button>
-        </div>
-        <p class="note">Verifies checksums and sets up shell completion.</p>
+      <figcaption class="demo-caption"><code>spell cast "create a github release, upload an asset, and purge cloudflare cache"</code></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band home-section" aria-labelledby="how-title">
+  <div class="frame section-pad-top">
+    <div class="section-row">
+      <div>
+        <h2 id="how-title">How it works</h2>
+        <p class="section-sub">Free and open source under MIT. Bootstrap packs are <code>git</code> and <code>curl</code>; add more with <code>spell add</code>.</p>
+      </div>
+      <a class="accent-link" href="/install">Install guide <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9M8.5 4l4 4-4 4"/></svg></a>
+    </div>
+  </div>
+  <div class="frame tri-grid">
+    <div class="tri-cell">
+      <h3>Local spellbook</h3>
+      <p>Commands, flags, and examples come from SQLite FTS5 packs. Search and completion run offline with zero network calls.</p>
+      <a class="btn-secondary tri-cta" href="/tools">Browse tools</a>
+    </div>
+    <div class="tri-cell tri-featured">
+      <h3>Checked flags</h3>
+      <p>Cast verifies every tool, subcommand, and flag against the spellbook and blocks unfilled <code>&lt;placeholders&gt;</code>.</p>
+      <a class="btn-accent tri-cta" href="/docs#cast">How cast works</a>
+    </div>
+    <div class="tri-cell">
+      <h3>Argv execution</h3>
+      <p>Commands run directly without a shell. Destructive commands require typed confirmation before running.</p>
+      <a class="btn-secondary tri-cta" href="/docs#safety">Safety rules</a>
+    </div>
+  </div>
+</section>
+
+<section class="band install-band" aria-labelledby="install-title">
+  <div class="frame install-frame install">
+    <div class="install-copy">
+      <h2 id="install-title">Install the CLI</h2>
+      <p class="note">Verifies checksums and sets up shell completion.</p>
+    </div>
+    <div class="quick-install" data-os-switcher>
+      <div class="os-tabs" role="tablist" aria-label="Installer platform">
+        <button type="button" class="os-tab active" role="tab" aria-selected="true" aria-controls="qi-unix" data-os-tab="unix">macOS / Linux</button>
+        <button type="button" class="os-tab" role="tab" aria-selected="false" aria-controls="qi-win" data-os-tab="win" tabindex="-1">Windows</button>
+      </div>
+      <div class="install-row" id="qi-unix" data-os-panel="unix">
+        <div class="code-box"><code id="install-unix">curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh</code></div>
+        <button type="button" class="copy-button" data-copy-target="#install-unix" hidden>Copy</button>
+      </div>
+      <div class="install-row" id="qi-win" data-os-panel="win" hidden>
+        <div class="code-box"><code id="install-win">irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex</code></div>
+        <button type="button" class="copy-button" data-copy-target="#install-win" hidden>Copy</button>
       </div>
     </div>
   </div>

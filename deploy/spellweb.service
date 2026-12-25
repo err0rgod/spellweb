@@ -1,6 +1,6 @@
 [Unit]
 Description=spellweb companion server for the spell CLI
-Documentation=https://github.com/err0rgod/spellweb/blob/master/docs/deploy.md
+Documentation=https://github.com/spell-cli/spellweb/blob/master/docs/deploy.md
 After=network-online.target
 Wants=network-online.target
 

@@ -1,6 +1,11 @@
 # spellweb
 
-The hosted companion server for the [spell](https://github.com/err0rgod/spell)
+[![CI](https://github.com/spell-cli/spellweb/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/spell-cli/spellweb/actions/workflows/ci.yml)
+[![Release](https://github.com/spell-cli/spellweb/actions/workflows/release.yml/badge.svg)](https://github.com/spell-cli/spellweb/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/spell-cli/spellweb)](https://github.com/spell-cli/spellweb/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+The hosted companion server for the [spell](https://github.com/spell-cli/spell)
 CLI: a web app for browsing the spellbook, a cast proxy that keeps the LLM
 provider key on the server, and the security layer (tokens, quotas, rate
 limits, audit log). It is open source under the MIT license.
@@ -86,8 +91,20 @@ See the [privacy page](https://spell.nirbhay.me/privacy) and
   controls, fallback model, and token quotas.
 - [CONTRIBUTING.md](CONTRIBUTING.md): development workflow, plain ASCII rules,
   formatting, tests, and pull requests.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): community standards and enforcement
+  guidelines.
+- [SUPPORT.md](SUPPORT.md): documentation, discussions, issues, and security
+  channels.
 - [SECURITY.md](SECURITY.md): private vulnerability reporting.
 - [LICENSE](LICENSE): MIT license.
 - Privacy policy: served by the web app at `/privacy` and sourced from
   `internal/webui/templates/privacy.html`.
 - The running web app serves `/install`, `/docs`, and `/privacy`.
+
+## Community
+
+- Questions, deployment help, and ideas: [GitHub Discussions](https://github.com/spell-cli/spellweb/discussions)
+- Bugs and feature requests: [issues](https://github.com/spell-cli/spellweb/issues) (templates are provided)
+- Security reports: [private security advisory](https://github.com/spell-cli/spellweb/security/advisories/new), never a public issue
+- Support channels: [SUPPORT.md](SUPPORT.md)
+- Community guidelines: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)

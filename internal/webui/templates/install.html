@@ -12,22 +12,22 @@
   <article class="doc-article">
     <h1>Install spell</h1>
     <aside class="callout">
-      <p>This page installs the spell CLI, not the spellweb server. To host the server yourself, follow the <a href="https://github.com/err0rgod/spellweb/blob/master/docs/deploy.md" rel="noopener noreferrer">deploy guide</a>.</p>
+      <p>This page installs the spell CLI, not the spellweb server. To host the server yourself, follow the <a href="https://github.com/spell-cli/spellweb/blob/master/docs/deploy.md" rel="noopener noreferrer">deploy guide</a>.</p>
     </aside>
 
     <section class="doc-section" id="one-line">
       <h2>One-line install</h2>
       <p>Linux and macOS:</p>
       <div class="cmd-row">
-        <div class="code-box"><code id="install-unix">curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh</code></div>
+        <div class="code-box"><code id="install-unix">curl -fsSL https://raw.githubusercontent.com/spell-cli/spell/master/scripts/install.sh | sh</code></div>
         <button type="button" class="copy-button" data-copy-target="#install-unix" hidden>Copy</button>
       </div>
       <p>Windows PowerShell:</p>
       <div class="cmd-row">
-        <div class="code-box"><code id="install-win">irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex</code></div>
+        <div class="code-box"><code id="install-win">irm https://raw.githubusercontent.com/spell-cli/spell/master/scripts/install.ps1 | iex</code></div>
         <button type="button" class="copy-button" data-copy-target="#install-win" hidden>Copy</button>
       </div>
-      <p>Release archives are on the <a href="https://github.com/err0rgod/spell/releases/latest" rel="noopener noreferrer">latest release</a> page.</p>
+      <p>Release archives are on the <a href="https://github.com/spell-cli/spell/releases/latest" rel="noopener noreferrer">latest release</a> page.</p>
     </section>
 
     <section class="doc-section" id="verify">
@@ -109,7 +109,7 @@
     <section class="doc-section" id="source">
       <h2>Build from source</h2>
       <p>Requires Go 1.26 or newer. <code>CGO_ENABLED=0</code> works because the SQLite driver is pure Go.</p>
-      <pre><code>git clone https://github.com/err0rgod/spell.git
+      <pre><code>git clone https://github.com/spell-cli/spell.git
 cd spell
 go build ./cmd/spell</code></pre>
     </section>

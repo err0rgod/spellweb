@@ -53,7 +53,7 @@ volume `spellweb-data` mounted at `/data`. The container runs as uid 10001
 host directory to `10001:10001` first so the database and packs are writable.
 
 To use a prebuilt multi-arch image from GitHub Container Registry instead of
-building locally, pull `ghcr.io/err0rgod/spellweb:<tag>` (tags: `master`,
+building locally, pull `ghcr.io/spell-cli/spellweb:<tag>` (tags: `master`,
 `latest`, `sha-<short>`, and for releases the semver versions) and replace
 the `build:` block in `docker-compose.yml` with `image:`.
 
@@ -72,8 +72,8 @@ on amd64 and arm64, for example
 
 ```
 TAG=v1.0.0
-curl -fsSLO "https://github.com/err0rgod/spellweb/releases/download/${TAG}/spellweb_${TAG}_linux_amd64.tar.gz"
-curl -fsSLO "https://github.com/err0rgod/spellweb/releases/download/${TAG}/SHA256SUMS.txt"
+curl -fsSLO "https://github.com/spell-cli/spellweb/releases/download/${TAG}/spellweb_${TAG}_linux_amd64.tar.gz"
+curl -fsSLO "https://github.com/spell-cli/spellweb/releases/download/${TAG}/SHA256SUMS.txt"
 sha256sum -c SHA256SUMS.txt --ignore-missing
 tar -xzf "spellweb_${TAG}_linux_amd64.tar.gz"
 sudo install -m 0755 spellweb /usr/local/bin/spellweb
@@ -83,7 +83,7 @@ Install the `spell` CLI from its own releases:
 
 ```
 SPELL_VERSION=v1.0.2
-base="https://github.com/err0rgod/spell/releases/download/${SPELL_VERSION}"
+base="https://github.com/spell-cli/spell/releases/download/${SPELL_VERSION}"
 curl -fsSLO "${base}/spell_${SPELL_VERSION}_linux_amd64.tar.gz"
 curl -fsSLO "${base}/SHA256SUMS.txt"
 sha256sum -c SHA256SUMS.txt --ignore-missing

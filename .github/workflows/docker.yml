@@ -52,7 +52,7 @@ jobs:
           # release. Fall back to the pinned default when the API is
           # unavailable, the token is missing, or the tag does not look like
           # a release version.
-          api_url="https://api.github.com/repos/err0rgod/spell/releases/latest"
+          api_url="https://api.github.com/repos/spell-cli/spell/releases/latest"
           if api="$(curl -fsSL --connect-timeout 10 --max-time 30 \
               -H "Accept: application/vnd.github+json" \
               -H "Authorization: Bearer ${GH_TOKEN}" \

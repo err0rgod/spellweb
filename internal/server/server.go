@@ -180,6 +180,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /command/{id...}", s.handleCommandPage)
 	mux.HandleFunc("GET /install", s.handleInstallPage)
 	mux.HandleFunc("GET /docs", s.handleDocsPage)
+	mux.HandleFunc("GET /robots.txt", s.handleRobots)
 	mux.Handle("GET /static/", staticHandler())
 
 	mux.HandleFunc("GET /", s.handleHome)

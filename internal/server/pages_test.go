@@ -313,6 +313,30 @@ func TestDocsPage(t *testing.T) {
 	}
 }
 
+func TestRobotsTxt(t *testing.T) {
+	env := newTestEnv(t, nil)
+	env.fake.calls = nil
+	res := env.do("GET", "/robots.txt", nil, nil)
+	body := env.text(res)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d body=%q", res.StatusCode, body)
+	}
+	if ct := res.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/plain") {
+		t.Fatalf("content type = %q", ct)
+	}
+	for _, want := range []string{"User-agent: *", "Allow: /"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("robots.txt missing %q: %q", want, body)
+		}
+	}
+	if strings.Contains(body, "Disallow") {
+		t.Fatalf("robots.txt must not disallow crawling: %q", body)
+	}
+	if len(env.fake.calls) != 0 {
+		t.Fatalf("robots.txt invoked spell: %v", env.fake.calls)
+	}
+}
+
 func TestHomePageShowsCastFormWhenEnabled(t *testing.T) {
 	env := newTestEnv(t, func(cfg *Config, opts *Options) {
 		cfg.WebCast = true

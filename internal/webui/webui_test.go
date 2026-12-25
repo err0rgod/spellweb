@@ -231,7 +231,7 @@ func TestAccessible(t *testing.T) {
 		"templates/layout.html", "templates/home.html", "templates/tools.html",
 		"templates/tool.html", "templates/command.html", "templates/error.html",
 		"templates/install.html", "templates/docs.html",
-		"static/style.css", "static/webui.css", "static/app.js",
+		"static/style.css", "static/webui.css", "static/app.js", "static/logo.svg",
 	}
 	for _, name := range required {
 		info, err := fs.Stat(assets, name)
@@ -248,7 +248,7 @@ func TestAccessible(t *testing.T) {
 			t.Errorf("Templates() missing %s: %v", name, err)
 		}
 	}
-	for _, name := range []string{"style.css", "webui.css", "app.js"} {
+	for _, name := range []string{"style.css", "webui.css", "app.js", "logo.svg"} {
 		if _, err := fs.Stat(Static(), name); err != nil {
 			t.Errorf("Static() missing %s: %v", name, err)
 		}
@@ -797,6 +797,12 @@ func TestAllPagesAccessibilityBaseline(t *testing.T) {
 		if !strings.Contains(page, `href="/static/style.css"`) || !strings.Contains(page, `href="/static/webui.css"`) {
 			t.Errorf("%s: missing stylesheet link", name)
 		}
+		if !strings.Contains(page, `src="/static/logo.svg"`) {
+			t.Errorf("%s: missing header logo", name)
+		}
+		if !strings.Contains(page, `rel="icon" href="/static/logo.svg"`) {
+			t.Errorf("%s: missing SVG favicon", name)
+		}
 	}
 }
 
@@ -884,6 +890,14 @@ func TestStaticAssets(t *testing.T) {
 			t.Errorf("style.css missing %q", want)
 		}
 	}
+	// style.css: the theme is always pitch black with a cyan accent, in both
+	// color-scheme variants.
+	for _, want := range []string{"--bg: #050607", "--accent: #22d3ee"} {
+		if strings.Count(styleCSS, want) < 2 {
+			t.Errorf("style.css must define %q in both :root and the dark media query", want)
+		}
+	}
+
 	if strings.TrimSpace(webuiCSS) == "" {
 		t.Errorf("webui.css is empty")
 	}

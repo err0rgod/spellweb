@@ -1,17 +1,19 @@
-/* Core styles for the spell web UI: a calm, terminal-adjacent look with a
-   small warm accent. Light and dark via prefers-color-scheme. */
+/* Core styles for the spell web UI: a pitch black terminal look with white
+   ink and a single cyan accent. The same dark palette applies in both light
+   and dark prefers-color-scheme variants, so the site is always dark. Print
+   stays monochrome on white paper. */
 
 :root {
-  --bg: #faf9f6;
-  --panel: #ffffff;
-  --ink: #23211c;
-  --muted: #6f6a5e;
-  --line: #e4e0d6;
-  --accent: #a8541c;
-  --accent-ink: #ffffff;
-  --code-bg: #f1eee6;
-  --danger: #9a2c1f;
-  --danger-bg: #fbe9e6;
+  --bg: #050607;
+  --panel: #0e1113;
+  --ink: #f4f6f7;
+  --muted: #9aa4ab;
+  --line: #232a2e;
+  --accent: #22d3ee;
+  --accent-ink: #032830;
+  --code-bg: #0b0f11;
+  --danger: #f87171;
+  --danger-bg: #2b1214;
   --radius: 8px;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -25,8 +27,16 @@ body {
   margin: 0;
   font-family: var(--sans);
   color: var(--ink);
-  background: var(--bg);
   line-height: 1.55;
+  /* Pitch black base with a faint cyan glow from the top and a subtle grid,
+     so the page reads as a terminal surface rather than flat black. */
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(60rem 30rem at 50% -10rem, rgba(34, 211, 238, 0.13), transparent 70%),
+    linear-gradient(rgba(34, 211, 238, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 211, 238, 0.05) 1px, transparent 1px);
+  background-size: auto, 3rem 3rem, 3rem 3rem;
+  background-attachment: fixed;
 }
 
 a { color: var(--accent); text-decoration: none; }
@@ -62,20 +72,26 @@ pre {
 
 .site-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
   padding: 0.8rem 1.25rem;
   border-bottom: 1px solid var(--line);
+  background: rgba(5, 6, 7, 0.75);
+  backdrop-filter: blur(6px);
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   font-family: var(--mono);
   font-weight: 700;
   font-size: 1.1rem;
   color: var(--ink);
   letter-spacing: -0.02em;
 }
+.brand-logo { width: 1.15rem; height: 1.15rem; display: block; }
 .brand:hover { text-decoration: none; color: var(--accent); }
 
 .site-nav { display: flex; gap: 1rem; font-size: 0.95rem; flex-wrap: wrap; }
@@ -276,10 +292,10 @@ tr:target .flag-anchor { color: var(--accent); }
 
 .anatomy-command { font-family: var(--mono); font-size: 1rem; margin: 0.2rem 0 0.8rem; }
 .tok { padding: 0.1rem 0.35rem; border-radius: 5px; }
-.tok-tool { background: #f3e2d2; color: #6e3a10; }
-.tok-sub { background: #e6e9f7; color: #2b3470; }
-.tok-flag { background: #f7ead2; color: #6b4a10; }
-.tok-arg { background: #f3dfe7; color: #6e2447; }
+.tok-tool { background: #0d3238; color: #7fe9f7; }
+.tok-sub { background: #232a4a; color: #c4ccff; }
+.tok-flag { background: #3d311d; color: #f3d9a4; }
+.tok-arg { background: #3d222d; color: #f5bdd4; }
 .anatomy-legend { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 0.8rem; margin: 0.6rem 0 0; font-size: 0.9rem; }
 .anatomy-legend dt { margin: 0; }
 .anatomy-legend dd { margin: 0; color: var(--muted); }
@@ -320,22 +336,18 @@ td code { word-break: break-word; }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #161513;
-    --panel: #1e1c19;
-    --ink: #ece8df;
-    --muted: #b3ada2;
-    --line: #35322b;
-    --accent: #e0a266;
-    --accent-ink: #241407;
-    --code-bg: #27241f;
-    --danger: #f4a79b;
-    --danger-bg: #3a1f1b;
+    --bg: #050607;
+    --panel: #0e1113;
+    --ink: #f4f6f7;
+    --muted: #9aa4ab;
+    --line: #232a2e;
+    --accent: #22d3ee;
+    --accent-ink: #032830;
+    --code-bg: #0b0f11;
+    --danger: #f87171;
+    --danger-bg: #2b1214;
   }
-  .tok-tool { background: #3d2a1a; color: #f0c49a; }
-  .tok-sub { background: #232a4a; color: #c4ccff; }
-  .tok-flag { background: #3d311d; color: #f3d9a4; }
-  .tok-arg { background: #3d222d; color: #f5bdd4; }
-  .suggest-list { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
+  .suggest-list { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6); }
 }
 
 @media print {

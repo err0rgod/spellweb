@@ -40,7 +40,7 @@ func Accessible() error {
 		"templates/layout.html", "templates/home.html", "templates/tools.html",
 		"templates/tool.html", "templates/command.html", "templates/error.html",
 		"templates/install.html", "templates/docs.html",
-		"static/style.css", "static/webui.css", "static/app.js",
+		"static/style.css", "static/webui.css", "static/app.js", "static/logo.svg",
 	}
 	for _, name := range required {
 		if _, err := fs.Stat(assets, name); err != nil {

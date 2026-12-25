@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#050607">
 <title>{{.Title}}</title>
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/webui.css">
 </head>
 <body{{if .Active}} class="page-{{.Active}}"{{end}}>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
-  <a class="brand" href="/">spell</a>
+  <a class="brand" href="/"><img class="brand-logo" src="/static/logo.svg" alt="" width="18" height="18">spell</a>
   <nav class="site-nav" aria-label="Primary">
     <a href="/"{{if eq .Active "home"}} class="active" aria-current="page"{{end}}>Ask</a>
     <a href="/tools"{{if eq .Active "tools"}} class="active" aria-current="page"{{end}}>Tools</a>

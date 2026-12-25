@@ -10,12 +10,15 @@
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/webui.css">
 </head>
-<body>
+<body{{if .Active}} class="page-{{.Active}}"{{end}}>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
   <a class="brand" href="/">spell</a>
   <nav class="site-nav" aria-label="Primary">
+    <a href="/"{{if eq .Active "home"}} class="active" aria-current="page"{{end}}>Ask</a>
     <a href="/tools"{{if eq .Active "tools"}} class="active" aria-current="page"{{end}}>Tools</a>
+    <a href="/install"{{if eq .Active "install"}} class="active" aria-current="page"{{end}}>Install</a>
+    <a href="/docs"{{if eq .Active "docs"}} class="active" aria-current="page"{{end}}>Docs</a>
   </nav>
 </header>
 <main id="main" class="site-main" tabindex="-1">
@@ -26,8 +29,10 @@
 <footer class="site-footer">
   <nav aria-label="Footer">
     <a href="/tools">Browse tools</a>
+    <a href="/install">Install</a>
+    <a href="/docs">Docs</a>
     <a href="https://github.com/err0rgod/spell" rel="noopener noreferrer">GitHub</a>
-    <a href="https://github.com/err0rgod/spell/blob/master/README.md" rel="noopener noreferrer">License</a>
+    <a href="https://github.com/err0rgod/spell/blob/master/LICENSE" rel="noopener noreferrer">License</a>
   </nav>
 </footer>
 <script src="/static/app.js" defer></script>

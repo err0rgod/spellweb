@@ -72,3 +72,4 @@ limits, fallback configuration, and per-token CLI quotas.
   formatting, tests, and pull requests.
 - [SECURITY.md](SECURITY.md): private vulnerability reporting.
 - [LICENSE](LICENSE): MIT license.
+- The running web app serves `/install` and `/docs`.

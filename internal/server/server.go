@@ -175,11 +175,14 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /admin/audit", s.adminAuth(s.handleAdminAudit))
 	mux.HandleFunc("GET /admin/stats", s.adminAuth(s.handleAdminStats))
 
-	mux.HandleFunc("GET /", s.handleHome)
 	mux.HandleFunc("GET /tools", s.handleToolsPage)
 	mux.HandleFunc("GET /tools/{tool}", s.handleToolPage)
 	mux.HandleFunc("GET /command/{id...}", s.handleCommandPage)
+	mux.HandleFunc("GET /install", s.handleInstallPage)
+	mux.HandleFunc("GET /docs", s.handleDocsPage)
 	mux.Handle("GET /static/", staticHandler())
+
+	mux.HandleFunc("GET /", s.handleHome)
 
 	mux.HandleFunc("GET /api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")

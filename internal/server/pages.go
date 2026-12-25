@@ -246,6 +246,24 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleInstallPage renders the static CLI install guide. It does not
+// query the spellbook or call the spell runner.
+func (s *Server) handleInstallPage(w http.ResponseWriter, r *http.Request) {
+	s.render(w, r, http.StatusOK, "install.html", pageRender{
+		Title:  "spell - install",
+		Active: "install",
+	})
+}
+
+// handleDocsPage renders the static usage guide. It does not query the
+// spellbook or call the spell runner.
+func (s *Server) handleDocsPage(w http.ResponseWriter, r *http.Request) {
+	s.render(w, r, http.StatusOK, "docs.html", pageRender{
+		Title:  "spell - docs",
+		Active: "docs",
+	})
+}
+
 func (s *Server) handleToolsPage(w http.ResponseWriter, r *http.Request) {
 	tools, err := s.installedTools(r.Context())
 	if err != nil {

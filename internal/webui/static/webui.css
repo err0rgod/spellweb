@@ -1,5 +1,6 @@
-/* Home page styles: the ask box, cast answer, search results, and the
-   install section. Loaded after /static/style.css. */
+/* Page styles for the ask box, cast answer, search results, the home
+   install panel, and the static install and docs pages. Loaded after
+   /static/style.css. */
 
 .hero { padding: 0.5rem 0 0; }
 
@@ -47,16 +48,16 @@
 
 .install {
   margin-top: 2.5rem;
-  border-top: 1px solid var(--line);
-  padding-top: 1rem;
   max-width: 640px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem 1.15rem;
 }
-.install summary {
-  cursor: pointer;
-  color: var(--muted);
-  font-size: 0.92rem;
+.install h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
 }
-.install summary:hover { color: var(--ink); }
 .install-row {
   display: flex;
   align-items: center;
@@ -70,8 +71,74 @@
 }
 .install-row code { font-size: 0.82rem; overflow-wrap: anywhere; }
 
+.doc-layout { display: block; }
+
+.toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  margin: 0 0 1.25rem;
+  padding: 0 0 0.7rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.toc a { color: var(--muted); }
+.toc a:hover { color: var(--ink); text-decoration: none; }
+
+.doc-section {
+  scroll-margin-top: 1.25rem;
+  margin: 0 0 1.75rem;
+}
+.doc-section h2 { margin-top: 0; }
+
+.callout {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 0.75rem 0.95rem;
+  margin: 0 0 1.25rem;
+}
+.callout p { margin: 0; }
+
+.cmd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.45rem 0.7rem;
+}
+.cmd-row code { font-size: 0.82rem; overflow-wrap: anywhere; }
+
 @media (max-width: 640px) {
   .ask-form { flex-direction: column; }
+}
+
+@media (min-width: 900px) {
+  .page-docs .site-main,
+  .page-install .site-main {
+    max-width: 960px;
+  }
+  .doc-layout {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    column-gap: 2rem;
+    align-items: start;
+  }
+  .toc {
+    position: sticky;
+    top: 1rem;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0.45rem;
+    margin: 0;
+    padding: 0.15rem 0 0;
+    border-bottom: none;
+  }
 }
 
 @media print {

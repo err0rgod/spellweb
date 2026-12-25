@@ -200,6 +200,8 @@ func TestHomePageRendering(t *testing.T) {
 		">Browse tools</a>",
 		"https://github.com/err0rgod/spell",
 		">License</a>",
+		`href="/install"`,
+		`href="/docs"`,
 		`href="/static/style.css"`,
 		`src="/static/app.js"`,
 	} {
@@ -224,6 +226,90 @@ func TestHomePageRendering(t *testing.T) {
 	}
 	if !strings.Contains(html, "&lt;script&gt;") {
 		t.Fatalf("expected escaped query in output")
+	}
+}
+
+func TestInstallPage(t *testing.T) {
+	env := newTestEnv(t, nil)
+	env.fake.calls = nil
+	res := env.do("GET", "/install", nil, nil)
+	html := env.text(res)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d body=%s", res.StatusCode, html)
+	}
+	if ct := res.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Fatalf("content type = %q", ct)
+	}
+	if strings.Count(html, "<h1") != 1 {
+		t.Fatalf("expected exactly one h1, got %d", strings.Count(html, "<h1"))
+	}
+	for _, want := range []string{
+		"<h1>Install spell</h1>",
+		`aria-label="Primary"`,
+		">Ask</a>",
+		">Tools</a>",
+		">Docs</a>",
+		`href="/install" class="active" aria-current="page"`,
+		">Browse tools</a>",
+		`href="/docs"`,
+		"https://github.com/err0rgod/spell",
+		">License</a>",
+		"curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh",
+		"irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex",
+		`data-copy-target="#install-unix"`,
+		`data-copy-target="#install-win"`,
+		`id="one-line"`,
+		`id="verify"`,
+		`id="installer"`,
+		`id="options"`,
+		`id="platforms"`,
+		`id="completion"`,
+		`id="source"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("install page missing %q", want)
+		}
+	}
+	if len(env.fake.calls) != 0 {
+		t.Fatalf("install page invoked spell: %v", env.fake.calls)
+	}
+}
+
+func TestDocsPage(t *testing.T) {
+	env := newTestEnv(t, nil)
+	env.fake.calls = nil
+	res := env.do("GET", "/docs", nil, nil)
+	html := env.text(res)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d body=%s", res.StatusCode, html)
+	}
+	if ct := res.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Fatalf("content type = %q", ct)
+	}
+	if strings.Count(html, "<h1") != 1 {
+		t.Fatalf("expected exactly one h1, got %d", strings.Count(html, "<h1"))
+	}
+	for _, want := range []string{
+		"<h1>Documentation</h1>",
+		`aria-label="Primary"`,
+		`aria-label="On this page"`,
+		">Ask</a>",
+		">Tools</a>",
+		">Install</a>",
+		`href="/docs" class="active" aria-current="page"`,
+		">Browse tools</a>",
+		`href="/install"`,
+		"https://github.com/err0rgod/spell",
+		">License</a>",
+		`spell "undo last commit"`,
+		"does not invent flags",
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("docs page missing %q", want)
+		}
+	}
+	if len(env.fake.calls) != 0 {
+		t.Fatalf("docs page invoked spell: %v", env.fake.calls)
 	}
 }
 

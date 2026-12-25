@@ -78,7 +78,7 @@ pre {
 }
 .brand:hover { text-decoration: none; color: var(--accent); }
 
-.site-nav { display: flex; gap: 1rem; font-size: 0.95rem; }
+.site-nav { display: flex; gap: 1rem; font-size: 0.95rem; flex-wrap: wrap; }
 .site-nav a { color: var(--muted); }
 .site-nav a.active, .site-nav a:hover { color: var(--ink); text-decoration: none; }
 .site-nav a.active { border-bottom: 2px solid var(--accent); }

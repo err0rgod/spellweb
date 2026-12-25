@@ -102,6 +102,21 @@ routes return 404 or 403 when the admin token is not configured):
   Audit rows count as ok when their status is 2xx and failed otherwise.
   See `docs/operations.md` for monitoring and cost guidance.
 
+## HTML pages
+
+Public, unauthenticated HTML routes:
+
+- `GET /` is the ask page.
+- `GET /tools` lists installed tools.
+- `GET /tools/{tool}` shows one tool.
+- `GET /command/{id}` shows one command.
+- `GET /install` is the static CLI install guide.
+- `GET /docs` is the static usage guide.
+- `GET /static/` serves embedded assets.
+
+Tool, command, and search-result HTML still come from spell CLI JSON.
+`/install` and `/docs` do not query the spellbook.
+
 ## Storage
 
 SQLite via `modernc.org/sqlite` in `SPELLWEB_DATA_DIR/spellweb.db`:

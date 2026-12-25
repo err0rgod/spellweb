@@ -39,6 +39,7 @@ func Accessible() error {
 	required := []string{
 		"templates/layout.html", "templates/home.html", "templates/tools.html",
 		"templates/tool.html", "templates/command.html", "templates/error.html",
+		"templates/install.html", "templates/docs.html",
 		"static/style.css", "static/webui.css", "static/app.js",
 	}
 	for _, name := range required {

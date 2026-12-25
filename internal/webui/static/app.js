@@ -485,54 +485,6 @@
     activate(isWin ? 'win' : 'unix');
   });
 
-  // Tabbed terminal recordings stage on the home page.
-  document.querySelectorAll('[data-demo-stage]').forEach(function (stage) {
-    var tabs = Array.prototype.slice.call(stage.querySelectorAll('[data-demo-tab]'));
-    var panels = Array.prototype.slice.call(stage.querySelectorAll('[data-demo-panel]'));
-    if (tabs.length === 0 || panels.length === 0) return;
-
-    function activate(key, scroll) {
-      tabs.forEach(function (tab) {
-        var on = tab.getAttribute('data-demo-tab') === key;
-        tab.classList.toggle('active', on);
-        tab.setAttribute('aria-selected', on ? 'true' : 'false');
-        tab.setAttribute('tabindex', on ? '0' : '-1');
-        if (on && scroll && typeof tab.scrollIntoView === 'function') {
-          tab.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-        }
-      });
-      panels.forEach(function (panel) {
-        var show = panel.getAttribute('data-demo-panel') === key;
-        if (!show) {
-          var video = panel.querySelector('video');
-          if (video && !video.paused) {
-            try { video.pause(); } catch (err) { /* ignore */ }
-          }
-        }
-        panel.hidden = !show;
-      });
-    }
-
-    tabs.forEach(function (tab, idx) {
-      tab.addEventListener('click', function () {
-        activate(tab.getAttribute('data-demo-tab'), true);
-      });
-      tab.addEventListener('keydown', function (ev) {
-        var next = -1;
-        if (ev.key === 'ArrowRight') next = (idx + 1) % tabs.length;
-        else if (ev.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
-        else if (ev.key === 'Home') next = 0;
-        else if (ev.key === 'End') next = tabs.length - 1;
-        if (next < 0) return;
-        ev.preventDefault();
-        tabs[next].focus();
-        activate(tabs[next].getAttribute('data-demo-tab'), true);
-      });
-    });
-
-    activate(tabs[0].getAttribute('data-demo-tab'), false);
-  });
-
   // Press '/' outside form fields to focus the primary ask/search input.
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) return;

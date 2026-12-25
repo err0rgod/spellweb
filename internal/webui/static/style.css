@@ -102,7 +102,6 @@ kbd {
 pre,
 .code-box,
 .table-wrap,
-.demo-tabs,
 .suggest-list {
   scrollbar-width: thin;
   scrollbar-color: #596570 #12161a;
@@ -110,7 +109,6 @@ pre,
 pre::-webkit-scrollbar,
 .code-box::-webkit-scrollbar,
 .table-wrap::-webkit-scrollbar,
-.demo-tabs::-webkit-scrollbar,
 .suggest-list::-webkit-scrollbar {
   height: 6px;
   width: 6px;
@@ -118,14 +116,12 @@ pre::-webkit-scrollbar,
 pre::-webkit-scrollbar-track,
 .code-box::-webkit-scrollbar-track,
 .table-wrap::-webkit-scrollbar-track,
-.demo-tabs::-webkit-scrollbar-track,
 .suggest-list::-webkit-scrollbar-track {
   background: #12161a;
 }
 pre::-webkit-scrollbar-thumb,
 .code-box::-webkit-scrollbar-thumb,
 .table-wrap::-webkit-scrollbar-thumb,
-.demo-tabs::-webkit-scrollbar-thumb,
 .suggest-list::-webkit-scrollbar-thumb {
   background: #596570;
   border-radius: 3px;
@@ -133,7 +129,6 @@ pre::-webkit-scrollbar-thumb,
 pre::-webkit-scrollbar-thumb:hover,
 .code-box::-webkit-scrollbar-thumb:hover,
 .table-wrap::-webkit-scrollbar-thumb:hover,
-.demo-tabs::-webkit-scrollbar-thumb:hover,
 .suggest-list::-webkit-scrollbar-thumb:hover {
   background: var(--muted);
 }

@@ -43,59 +43,17 @@
 </section>
 {{end}}
 
-<section class="home-section" id="demos" aria-labelledby="demos-title" data-demo-stage>
+<section class="home-section" id="demos" aria-labelledby="demos-title">
   <h2 id="demos-title">In the terminal</h2>
 
-  <div class="demo-tabs" role="tablist" aria-label="Terminal demos">
-    <button type="button" class="demo-tab active" role="tab" id="tab-cast" aria-selected="true" aria-controls="panel-cast" data-demo-tab="cast">Cast</button>
-    <button type="button" class="demo-tab" role="tab" id="tab-search" aria-selected="false" aria-controls="panel-search" data-demo-tab="search" tabindex="-1">Search</button>
-    <button type="button" class="demo-tab" role="tab" id="tab-anatomy" aria-selected="false" aria-controls="panel-anatomy" data-demo-tab="anatomy" tabindex="-1">Anatomy</button>
-    <button type="button" class="demo-tab" role="tab" id="tab-ps" aria-selected="false" aria-controls="panel-ps" data-demo-tab="ps" tabindex="-1">PowerShell</button>
-    <button type="button" class="demo-tab" role="tab" id="tab-zsh" aria-selected="false" aria-controls="panel-zsh" data-demo-tab="zsh" tabindex="-1">zsh</button>
-  </div>
-
-  <figure class="demo-panel" id="panel-cast" role="tabpanel" aria-labelledby="tab-cast" data-demo-panel="cast">
+  <figure class="demo-figure">
     <div class="demo-frame">
-      <video controls preload="none" playsinline poster="/static/demos/demo-cast-poster.png" width="1280" height="720" aria-label="Terminal demo of spell cast creating three validated AWS CLI steps with typing sound">
-        <source src="/static/demos/demo-cast.mp4" type="video/mp4">
-        <a href="/static/demos/demo-cast.mp4">Download the AWS cast demo video</a>
+      <video controls preload="none" playsinline poster="/static/demos/demo-poster.png" width="1280" height="720" aria-label="Silent terminal workflow demo of Spell offline search, command anatomy, Tab completion, and a grounded cast plan">
+        <source src="/static/demos/demo.mp4" type="video/mp4">
+        <a href="/static/demos/demo.mp4">Download the Spell terminal demo video</a>
       </video>
     </div>
-    <figcaption class="demo-caption">AWS EC2 cast. <code>spell cast "create a ec2 instance and attach a elastic ip"</code></figcaption>
-  </figure>
-
-  <figure class="demo-panel" id="panel-search" role="tabpanel" aria-labelledby="tab-search" data-demo-panel="search" hidden>
-    <div class="demo-frame">
-      <video controls preload="none" playsinline poster="/static/demos/demo-docker-search-poster.png" width="1280" height="720" aria-label="Terminal demo of offline search for restarting a Docker container">
-        <source src="/static/demos/demo-docker-search.mp4" type="video/mp4">
-        <a href="/static/demos/demo-docker-search.mp4">Download the offline search demo</a>
-      </video>
-    </div>
-    <figcaption class="demo-caption"><code>spell "restart a docker container" -n 4</code></figcaption>
-  </figure>
-
-  <figure class="demo-panel" id="panel-anatomy" role="tabpanel" aria-labelledby="tab-anatomy" data-demo-panel="anatomy" hidden>
-    <div class="demo-frame">
-      <video controls preload="none" playsinline poster="/static/demos/demo-anatomy-poster.png" width="1280" height="720" aria-label="Terminal demo of spell gh pr create showing validated flags and an example">
-        <source src="/static/demos/demo-anatomy.mp4" type="video/mp4">
-        <a href="/static/demos/demo-anatomy.mp4">Download the command anatomy demo</a>
-      </video>
-    </div>
-    <figcaption class="demo-caption"><code>spell gh pr create</code></figcaption>
-  </figure>
-
-  <figure class="demo-panel" id="panel-ps" role="tabpanel" aria-labelledby="tab-ps" data-demo-panel="ps" hidden>
-    <div class="demo-frame demo-frame-gif">
-      <img src="/static/demos/demo-completion.gif" width="888" height="544" loading="lazy" decoding="async" alt="PowerShell demo: typing spell gh pr cr suggests spell gh pr create, Tab accepts it, and completes to --draft">
-    </div>
-    <figcaption class="demo-caption">PowerShell 7 predictions with Tab completion.</figcaption>
-  </figure>
-
-  <figure class="demo-panel" id="panel-zsh" role="tabpanel" aria-labelledby="tab-zsh" data-demo-panel="zsh" hidden>
-    <div class="demo-frame demo-frame-gif">
-      <img src="/static/demos/demo-zsh.gif" width="888" height="544" loading="lazy" decoding="async" alt="Zsh demo: typing spell terraform pl suggests spell terraform plan and Tab completes the command line">
-    </div>
-    <figcaption class="demo-caption">zsh live suggestions with Tab completion.</figcaption>
+    <figcaption class="demo-caption">Offline search, command anatomy, Tab completion, and a grounded cast plan. <code>spell cast "create a github release, upload an asset, and purge cloudflare cache"</code></figcaption>
   </figure>
 </section>
 

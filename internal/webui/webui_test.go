@@ -216,6 +216,18 @@ func assertContains(t *testing.T, page, want string) {
 	}
 }
 
+func demoAssetRefs(page string) []string {
+	var refs []string
+	for _, part := range strings.Split(page, "/static/demos/")[1:] {
+		end := strings.IndexAny(part, "\"'<> )")
+		if end < 0 {
+			end = len(part)
+		}
+		refs = append(refs, "/static/demos/"+part[:end])
+	}
+	return refs
+}
+
 func assertNotContains(t *testing.T, page, unwanted string) {
 	t.Helper()
 	if strings.Contains(page, unwanted) {
@@ -232,12 +244,7 @@ func TestAccessible(t *testing.T) {
 		"templates/tool.html", "templates/command.html", "templates/error.html",
 		"templates/install.html", "templates/docs.html", "templates/privacy.html",
 		"static/style.css", "static/webui.css", "static/app.js", "static/logo.svg",
-		"static/demos/demo-cast.mp4", "static/demos/demo-cast.gif",
-		"static/demos/demo-cast-poster.png", "static/demos/demo-search.gif",
-		"static/demos/demo-completion.gif", "static/demos/demo-zsh.gif",
-		"static/demos/demo-anatomy.mp4", "static/demos/demo-anatomy-poster.png",
-		"static/demos/demo-docker-search.mp4", "static/demos/demo-docker-search-poster.png",
-		"static/demos/demo-github-cast.mp4", "static/demos/demo-github-cast-poster.png",
+		"static/demos/demo.mp4", "static/demos/demo-poster.png",
 	}
 	for _, name := range required {
 		info, err := fs.Stat(assets, name)
@@ -256,14 +263,27 @@ func TestAccessible(t *testing.T) {
 	}
 	for _, name := range []string{
 		"style.css", "webui.css", "app.js", "logo.svg",
-		"demos/demo-cast.mp4", "demos/demo-cast.gif", "demos/demo-cast-poster.png",
-		"demos/demo-anatomy.mp4", "demos/demo-anatomy-poster.png",
-		"demos/demo-docker-search.mp4", "demos/demo-docker-search-poster.png",
-		"demos/demo-github-cast.mp4", "demos/demo-github-cast-poster.png",
+		"demos/demo.mp4", "demos/demo-poster.png",
 	} {
 		if _, err := fs.Stat(Static(), name); err != nil {
 			t.Errorf("Static() missing %s: %v", name, err)
 		}
+	}
+	// Only one demo video and its poster are embedded. Legacy GIFs and
+	// separate recordings must not return.
+	demoEntries, err := fs.ReadDir(assets, "static/demos")
+	if err != nil {
+		t.Fatalf("read static/demos: %v", err)
+	}
+	wantDemos := map[string]bool{"demo.mp4": true, "demo-poster.png": true}
+	for _, entry := range demoEntries {
+		if entry.IsDir() || !wantDemos[entry.Name()] {
+			t.Errorf("unexpected demo asset %s", entry.Name())
+		}
+		delete(wantDemos, entry.Name())
+	}
+	for name := range wantDemos {
+		t.Errorf("missing demo asset %s", name)
 	}
 }
 
@@ -358,25 +378,35 @@ func TestHomeTemplate(t *testing.T) {
 	assertContains(t, page, `href="/tools"`)
 	assertContains(t, page, "Install guide")
 	assertContains(t, page, "All tools")
-	// Tabbed terminal demo stage, prompt examples, how-it-works, and tool packs.
+	// Single silent terminal demo video, prompt examples, how-it-works, and tool packs.
 	assertContains(t, page, `class="prompt-examples"`)
 	assertContains(t, page, `data-example-fill="undo last commit"`)
 	assertContains(t, page, `data-example-fill="purge cloudflare cache"`)
 	assertContains(t, page, `data-example-fill="restart a docker container"`)
 	assertContains(t, page, `id="demos"`)
-	assertContains(t, page, `data-demo-stage`)
 	assertContains(t, page, `<h2 id="demos-title">In the terminal</h2>`)
-	assertContains(t, page, `<video controls preload="none" playsinline poster="/static/demos/demo-cast-poster.png"`)
-	assertContains(t, page, `<source src="/static/demos/demo-cast.mp4" type="video/mp4">`)
-	assertContains(t, page, `/static/demos/demo-docker-search.mp4`)
-	assertContains(t, page, `/static/demos/demo-anatomy.mp4`)
-	for _, gif := range []string{"demo-completion.gif", "demo-zsh.gif"} {
-		assertContains(t, page, `/static/demos/`+gif)
+	assertContains(t, page, `<video controls preload="none" playsinline poster="/static/demos/demo-poster.png"`)
+	assertContains(t, page, `<source src="/static/demos/demo.mp4" type="video/mp4">`)
+	assertContains(t, page, `href="/static/demos/demo.mp4"`)
+	assertContains(t, page, `class="demo-figure"`)
+	if strings.Count(page, "<video") != 1 {
+		t.Errorf("expected exactly one demo video, got %d", strings.Count(page, "<video"))
 	}
-	assertContains(t, page, `class="demo-frame demo-frame-gif"`)
-	assertNotContains(t, page, `/static/demos/demo-github-cast.mp4`)
-	assertNotContains(t, page, `/static/demos/demo-search.gif`)
-	assertNotContains(t, page, `/static/demos/demo-cast.gif`)
+	refs := demoAssetRefs(page)
+	if len(refs) < 2 {
+		t.Fatalf("expected demo video and poster references, got %v", refs)
+	}
+	for _, ref := range refs {
+		if ref != "/static/demos/demo.mp4" && ref != "/static/demos/demo-poster.png" {
+			t.Errorf("unexpected demo asset reference %q", ref)
+		}
+	}
+	for _, old := range []string{
+		`data-demo-stage`, `data-demo-tab`, `data-demo-panel`,
+		`demo-tabs`, `demo-tab`, `demo-frame-gif`,
+	} {
+		assertNotContains(t, page, old)
+	}
 	assertContains(t, page, "How it works")
 	assertContains(t, page, "Local spellbook")
 	assertContains(t, page, "Checked flags")
@@ -959,7 +989,7 @@ func TestStaticAssets(t *testing.T) {
 			return nil
 		}
 		lower := strings.ToLower(path)
-		if strings.HasSuffix(lower, ".mp4") || strings.HasSuffix(lower, ".gif") || strings.HasSuffix(lower, ".png") {
+		if strings.HasSuffix(lower, ".mp4") || strings.HasSuffix(lower, ".png") {
 			return nil
 		}
 		b, err := fs.ReadFile(assets, path)
@@ -1006,7 +1036,7 @@ func TestStaticAssets(t *testing.T) {
 		}
 	}
 	// API shapes used by app.js stay in sync with the design contract.
-	for _, want := range []string{"/api/search?limit=", "/api/complete?line=", "/api/cast", "data-copy-target", "data-results", "data-example-fill", "scrollIntoView", "Flags checked against the spellbook. Review before running."} {
+	for _, want := range []string{"/api/search?limit=", "/api/complete?line=", "/api/cast", "data-copy-target", "data-results", "data-example-fill", "Flags checked against the spellbook. Review before running."} {
 		if !strings.Contains(appJS, want) {
 			t.Errorf("app.js missing %q", want)
 		}

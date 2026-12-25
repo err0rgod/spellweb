@@ -207,12 +207,8 @@ func TestHomePageRendering(t *testing.T) {
 		`href="/static/style.css"`,
 		`src="/static/app.js"`,
 		`id="demos"`,
-		`data-demo-stage`,
-		`/static/demos/demo-cast.mp4`,
-		`/static/demos/demo-docker-search.mp4`,
-		`/static/demos/demo-anatomy.mp4`,
-		`/static/demos/demo-completion.gif`,
-		`/static/demos/demo-zsh.gif`,
+		`/static/demos/demo.mp4`,
+		`/static/demos/demo-poster.png`,
 		`data-example-fill="undo last commit"`,
 	} {
 		if !strings.Contains(html, want) {
@@ -222,8 +218,23 @@ func TestHomePageRendering(t *testing.T) {
 	if strings.Contains(html, "data-cast-form") {
 		t.Fatal("cast form must be hidden when web cast is disabled")
 	}
-	// The minimal home page must not carry old marketing clutter or duplicate demos.
-	for _, unwanted := range []string{"tool-card", "Examples:", "commands and", "tools-overview", "demo-github-cast.mp4", "demo-search.gif", "hero-aside", "hero-meta", "Why it stays reliable", "Browse tools", ">License</a>"} {
+	// The minimal home page carries exactly one demo video and its poster,
+	// with no tabbed stage or extra recordings.
+	if strings.Count(html, "<video") != 1 {
+		t.Fatalf("expected exactly one demo video, got %d", strings.Count(html, "<video"))
+	}
+	for _, part := range strings.Split(html, "/static/demos/")[1:] {
+		end := strings.IndexAny(part, "\"'<> )")
+		if end < 0 {
+			end = len(part)
+		}
+		ref := "/static/demos/" + part[:end]
+		if ref != "/static/demos/demo.mp4" && ref != "/static/demos/demo-poster.png" {
+			t.Fatalf("unexpected demo asset reference %q", ref)
+		}
+	}
+	// The minimal home page must not carry old marketing clutter or extra demos.
+	for _, unwanted := range []string{"tool-card", "Examples:", "commands and", "tools-overview", "data-demo-stage", "data-demo-tab", "data-demo-panel", "demo-tabs", "demo-tab", "demo-frame-gif", "hero-aside", "hero-meta", "Why it stays reliable", "Browse tools", ">License</a>"} {
 		if strings.Contains(html, unwanted) {
 			t.Fatalf("home page unexpectedly contains %q", unwanted)
 		}
@@ -584,7 +595,7 @@ func TestCommandPage(t *testing.T) {
 
 func TestStaticAssets(t *testing.T) {
 	env := newTestEnv(t, nil)
-	for _, path := range []string{"/static/style.css", "/static/webui.css", "/static/app.js", "/static/demos/demo-cast.gif", "/static/demos/demo-anatomy.mp4"} {
+	for _, path := range []string{"/static/style.css", "/static/webui.css", "/static/app.js", "/static/demos/demo.mp4", "/static/demos/demo-poster.png"} {
 		res := env.do("GET", path, nil, nil)
 		body := env.text(res)
 		if res.StatusCode != http.StatusOK {

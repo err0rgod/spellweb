@@ -17,6 +17,13 @@ export SPELLWEB_ADMIN_TOKEN=$(openssl rand -hex 24)
 go run ./cmd/spellweb
 ```
 
+## Demo
+
+The home page embeds one silent 1280x720 H.264 terminal workflow video at
+`internal/webui/static/demos/demo.mp4`, with poster
+`internal/webui/static/demos/demo-poster.png`. It shows offline search, command
+anatomy, Tab completion, and a grounded cast plan.
+
 ## Status
 
 Live at https://spell.nirbhay.me. The HTTP contract is frozen in

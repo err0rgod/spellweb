@@ -242,54 +242,9 @@
 }
 .section-link:hover { color: var(--accent); text-decoration: none; }
 
-/* ---- Tabbed terminal demo stage ---- */
+/* ---- Terminal demo ---- */
 
-.demo-tabs {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 0 0.5rem;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 1rem;
-}
-.demo-tab {
-  position: relative;
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 0.15rem;
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.demo-tab:hover { color: var(--ink); opacity: 1; }
-.demo-tab.active,
-.demo-tab[aria-selected="true"] {
-  color: var(--ink);
-}
-.demo-tab.active::after,
-.demo-tab[aria-selected="true"]::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: var(--accent);
-}
-
-.demo-panel { margin: 0; }
-.demo-panel[hidden] { display: none; }
+.demo-figure { margin: 0; }
 
 .demo-frame {
   border: 1px solid var(--line);
@@ -297,22 +252,11 @@
   overflow: hidden;
   background: #07090a;
 }
-.demo-frame video,
-.demo-frame img {
+.demo-frame video {
   display: block;
   width: 100%;
   height: auto;
-}
-.demo-frame video { aspect-ratio: 16 / 9; }
-
-.demo-frame-gif {
-  background: #07090a;
-}
-.demo-frame-gif img {
-  width: auto;
-  max-width: 100%;
-  height: auto;
-  margin: 0 auto;
+  aspect-ratio: 16 / 9;
 }
 
 .demo-caption {
@@ -328,10 +272,8 @@
 }
 .demo-caption strong { color: var(--ink); font-weight: 600; }
 
-/* Without JS, show all demo panels and install rows stacked cleanly. */
-.no-js .demo-tabs,
+/* Without JS, show install rows stacked cleanly. */
 .no-js .os-tabs { display: none; }
-.no-js .demo-panel[hidden] { display: block; margin-top: 2rem; }
 .no-js .install-row[hidden] { display: flex; }
 
 /* ---- How it works (flat top hairline, no boxes or kickers) ---- */
@@ -568,8 +510,6 @@
     gap: 0.75rem;
   }
   .home-section { padding: 3rem 0; }
-  .demo-tabs { gap: 0 1.25rem; }
-  .demo-tab { padding: 0 0.25rem; }
 }
 
 @media (min-width: 720px) {

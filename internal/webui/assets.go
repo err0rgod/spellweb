@@ -42,12 +42,7 @@ func Accessible() error {
 		"templates/tool.html", "templates/command.html", "templates/error.html",
 		"templates/install.html", "templates/docs.html", "templates/privacy.html",
 		"static/style.css", "static/webui.css", "static/app.js", "static/logo.svg",
-		"static/demos/demo-cast.mp4", "static/demos/demo-cast.gif",
-		"static/demos/demo-cast-poster.png", "static/demos/demo-search.gif",
-		"static/demos/demo-completion.gif", "static/demos/demo-zsh.gif",
-		"static/demos/demo-anatomy.mp4", "static/demos/demo-anatomy-poster.png",
-		"static/demos/demo-docker-search.mp4", "static/demos/demo-docker-search-poster.png",
-		"static/demos/demo-github-cast.mp4", "static/demos/demo-github-cast-poster.png",
+		"static/demos/demo.mp4", "static/demos/demo-poster.png",
 	}
 	for _, name := range required {
 		if _, err := fs.Stat(assets, name); err != nil {

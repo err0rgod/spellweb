@@ -180,6 +180,7 @@ func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.handleHealthz)
 
+	mux.HandleFunc("GET /api/config", s.handleAPIConfig)
 	mux.HandleFunc("GET /api/tools", s.handleAPITools)
 	mux.HandleFunc("GET /api/search", s.handleAPISearch)
 	mux.HandleFunc("GET /api/complete", s.handleAPIComplete)

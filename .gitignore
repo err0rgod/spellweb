@@ -11,6 +11,11 @@ coverage.*
 /.toolbin/
 /tmp/
 
+# Generated static frontend and Cloudflare tooling scratch
+/dist/
+/.wrangler/
+
+
 # Local environment file (never commit secrets)
 .env
 

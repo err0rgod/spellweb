@@ -127,6 +127,42 @@ user.
 To upgrade, replace `/usr/local/bin/spellweb` (or `/usr/local/bin/spell`) and
 run `sudo systemctl restart spellweb`.
 
+## Cloudflare Pages frontend
+
+The public frontend can be hosted on Cloudflare Pages while the Go server stays
+on the VPS as the API and cast backend.
+
+1. Deploy the Go server first so `/api/config` is available.
+2. Create a proxied origin hostname for the backend, for example
+   `spell-origin.example.com`, with an A record to the VPS. Install a
+   Cloudflare Origin CA certificate for it and add an nginx server block that
+   proxies to `127.0.0.1:8080` (same body limits and cast read timeouts as the
+   main `deploy/nginx.conf` block).
+3. Build the static site:
+
+   ```sh
+   go run ./cmd/webgen -out dist/web
+   ```
+
+4. Create the Pages project and deploy the output directory. Wrangler bundles
+   `functions/_middleware.js` for API proxying:
+
+   ```sh
+   npx wrangler@4 pages project create spellweb --production-branch=master
+   npx wrangler@4 pages deploy dist/web --project-name=spellweb --branch=master
+   ```
+
+   Set the `API_ORIGIN` Pages environment variable to the origin hostname if it
+   is not the default `https://spell-origin.nirbhay.me`.
+5. Attach the custom domain `spell.nirbhay.me` to the `spellweb` Pages project.
+   Cloudflare then serves the static pages and routes the API prefixes through
+   Pages Functions to the VPS.
+
+The generated `_headers` file sets the same security headers as the Go server,
+`_routes.json` limits Functions to API paths plus the two hydrated shells, and
+`_redirects` keeps the old `/demo-cast.mp4` URL pointing at the current demo
+video.
+
 ## Environment variables
 
 All settings are environment variables. See `docs/design.md` for the full

@@ -204,6 +204,11 @@ func TestHomePageRendering(t *testing.T) {
 		`href="/docs"`,
 		`href="/static/style.css"`,
 		`src="/static/app.js"`,
+		`id="demos"`,
+		`/static/demos/demo-cast.mp4`,
+		`/static/demos/demo-anatomy.mp4`,
+		`/static/demos/demo-cast.gif`,
+		`data-example-fill="undo last commit"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("home page missing %q", want)
@@ -569,7 +574,7 @@ func TestCommandPage(t *testing.T) {
 
 func TestStaticAssets(t *testing.T) {
 	env := newTestEnv(t, nil)
-	for _, path := range []string{"/static/style.css", "/static/webui.css", "/static/app.js"} {
+	for _, path := range []string{"/static/style.css", "/static/webui.css", "/static/app.js", "/static/demos/demo-cast.gif", "/static/demos/demo-anatomy.mp4"} {
 		res := env.do("GET", path, nil, nil)
 		body := env.text(res)
 		if res.StatusCode != http.StatusOK {

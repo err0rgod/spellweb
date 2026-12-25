@@ -1,18 +1,33 @@
 {{define "home.html"}}{{template "head" .}}
 {{$d := .Data}}
 <section class="hero">
+  <p class="eyebrow">Grounded terminal command companion</p>
   <h1>What do you want to do?</h1>
-  <p class="lede">Ask in plain language. Get a command validated against the spellbook.</p>
+  <p class="lede">Ask in plain language. Spell finds the exact command, validates every flag against the spellbook, and can run it after you confirm.</p>
   <form class="ask-form" action="/" method="get" role="search"{{if $d.CastEnabled}} data-cast-form{{else}} data-search-form{{end}}>
-    <input type="search" name="q" value="{{.Query}}" placeholder="undo last commit" aria-label="What do you want to do?" autocomplete="off" spellcheck="false" data-suggest autofocus>
+    <input type="search" name="q" value="{{.Query}}" placeholder="undo last commit" aria-label="What do you want to do?" autocomplete="off" spellcheck="false" data-suggest>
     <button type="submit">Ask</button>
     <ul class="suggest-list" data-suggest-list hidden></ul>
   </form>
+  <div class="prompt-chips" aria-label="Try an example">
+    <span class="prompt-label">Try</span>
+    <a class="prompt-chip" href="/?q=undo+last+commit" data-example-fill="undo last commit">undo last commit</a>
+    <a class="prompt-chip" href="/?q=purge+cloudflare+cache" data-example-fill="purge cloudflare cache">purge cloudflare cache</a>
+    <a class="prompt-chip" href="/?q=restart+a+docker+container" data-example-fill="restart a docker container">restart a docker container</a>
+    <a class="prompt-chip" href="/?q=copy+a+file+to+s3" data-example-fill="copy a file to s3">copy a file to s3</a>
+    <a class="prompt-chip" href="/?q=list+running+ec2+instances" data-example-fill="list running ec2 instances">list running ec2 instances</a>
+    <a class="prompt-chip" href="/?q=create+a+github+issue+and+open+a+pull+request" data-example-fill="create a github issue and open a pull request">create a github issue and open a pull request</a>
+  </div>
   {{if $d.CastEnabled}}
   <div class="answer" data-cast-result hidden aria-live="polite"></div>
   <p class="hint">Answers are validated against the spellbook. Review every command before running it.</p>
   <noscript><p class="hint">Asking needs JavaScript. Without it, this box runs a plain search.</p></noscript>
   {{end}}
+  <ul class="hero-points">
+    <li>Offline-first lookup</li>
+    <li>Grounded cast steps</li>
+    <li>zsh, bash, fish, and PowerShell completion</li>
+  </ul>
 </section>
 
 {{if or $d.Queried (not $d.CastEnabled)}}
@@ -32,6 +47,111 @@
   {{end}}
 </section>
 {{end}}
+
+<section class="demos" id="demos" aria-labelledby="demos-title">
+  <div class="section-head">
+    <h2 id="demos-title">See it in action</h2>
+    <a class="section-link" href="https://github.com/err0rgod/spell#demo" rel="noopener noreferrer">More demos on GitHub</a>
+  </div>
+  <p class="lede">Real recordings from the terminal: cast a goal, inspect a command, search offline, and complete shell lines as you type.</p>
+
+  <figure class="demo-featured">
+    <video controls preload="none" playsinline poster="/static/demos/demo-cast-poster.png" width="1280" height="720" aria-label="Terminal demo of spell cast creating three validated AWS CLI steps with typing sound">
+      <source src="/static/demos/demo-cast.mp4" type="video/mp4">
+      <a href="/static/demos/demo-cast.mp4">Download the cast demo video</a>
+    </video>
+    <figcaption><strong>Grounded cast with sound.</strong> <code>spell cast "create an ec2 instance and attach an elastic ip"</code> returns three validated AWS CLI steps. <span class="demo-meta">12s | 1280x720 | H.264 with AAC audio</span></figcaption>
+  </figure>
+
+  <div class="demo-grid demo-grid-three">
+    <figure class="demo-card">
+      <video controls preload="none" playsinline poster="/static/demos/demo-anatomy-poster.png" width="1280" height="720" aria-label="Terminal demo of spell gh pr create showing validated flags and an example">
+        <source src="/static/demos/demo-anatomy.mp4" type="video/mp4">
+        <a href="/static/demos/demo-anatomy.mp4">Download the command anatomy demo</a>
+      </video>
+      <figcaption><strong>Command anatomy.</strong> <code>spell gh pr create</code> lists flags and examples straight from the spellbook.</figcaption>
+    </figure>
+    <figure class="demo-card">
+      <video controls preload="none" playsinline poster="/static/demos/demo-docker-search-poster.png" width="1280" height="720" aria-label="Terminal demo of offline search for restarting a Docker container">
+        <source src="/static/demos/demo-docker-search.mp4" type="video/mp4">
+        <a href="/static/demos/demo-docker-search.mp4">Download the offline search demo</a>
+      </video>
+      <figcaption><strong>Offline search.</strong> <code>spell "restart a docker container" -n 4</code> ranks Docker commands with no network call.</figcaption>
+    </figure>
+    <figure class="demo-card">
+      <video controls preload="none" playsinline poster="/static/demos/demo-github-cast-poster.png" width="1280" height="720" aria-label="Terminal demo of spell cast planning a GitHub issue and pull request with gh commands">
+        <source src="/static/demos/demo-github-cast.mp4" type="video/mp4">
+        <a href="/static/demos/demo-github-cast.mp4">Download the GitHub cast demo</a>
+      </video>
+      <figcaption><strong>Multi-step cast.</strong> <code>spell cast "create a github issue and open a pull request"</code> plans <code>gh issue create</code> and <code>gh pr create</code>.</figcaption>
+    </figure>
+  </div>
+
+  <div class="demo-grid">
+    <figure class="demo-card">
+      <img src="/static/demos/demo-cast.gif" width="888" height="544" loading="lazy" decoding="async" alt="Terminal demo: spell cast create a github issue and open a pull request returns gh issue create and gh pr create">
+      <figcaption><strong>Grounded cast.</strong> A multi-step goal becomes validated GitHub CLI commands from the hosted server.</figcaption>
+    </figure>
+    <figure class="demo-card">
+      <img src="/static/demos/demo-search.gif" width="1104" height="424" loading="lazy" decoding="async" alt="Terminal demo: spell purge cloudflare cache lists ranked Cloudflare cache purge, purge-environment, and invalidate commands">
+      <figcaption><strong>Offline search.</strong> Ranked results across every installed tool, including deep Cloudflare command trees.</figcaption>
+    </figure>
+    <figure class="demo-card">
+      <img src="/static/demos/demo-completion.gif" width="888" height="544" loading="lazy" decoding="async" alt="PowerShell demo: typing spell gh pr cr suggests spell gh pr create, Tab accepts it, and the line completes to spell gh pr create --draft">
+      <figcaption><strong>PowerShell 7 predictions.</strong> Live dropdown suggestions accept the top match with Tab, then complete flags as you type.</figcaption>
+    </figure>
+    <figure class="demo-card">
+      <img src="/static/demos/demo-zsh.gif" width="888" height="544" loading="lazy" decoding="async" alt="Zsh demo: typing spell terraform pl suggests spell terraform plan and Tab completes the command line">
+      <figcaption><strong>zsh autocomplete.</strong> Full command lines appear live as you type; Tab accepts the highlighted suggestion.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="features" aria-labelledby="features-title">
+  <h2 id="features-title">Built to be trusted</h2>
+  <div class="feature-grid">
+    <article class="feature-card">
+      <p class="feature-kicker">Spellbook</p>
+      <h3>One source of truth</h3>
+      <p>Every command, flag, and example comes from the generated SQLite spellbook. Nothing is invented.</p>
+    </article>
+    <article class="feature-card">
+      <p class="feature-kicker">Cast</p>
+      <h3>Grounded plans</h3>
+      <p>Describe a goal and get validated steps with explanations. The hosted server keeps provider keys off your machine.</p>
+    </article>
+    <article class="feature-card">
+      <p class="feature-kicker">Shell</p>
+      <h3>Native completion</h3>
+      <p>Tab completion for bash, zsh, and fish plus predictive IntelliSense for PowerShell 7 in one binary.</p>
+    </article>
+  </div>
+</section>
+
+<section class="tool-strip" aria-labelledby="tools-title">
+  <h2 id="tools-title">Works with the tools you already use</h2>
+  <ul class="tool-list">
+    <li>aws cli</li>
+    <li>azure cli</li>
+    <li>gcloud</li>
+    <li>cloudflare</li>
+    <li>docker</li>
+    <li>gh</li>
+    <li>git</li>
+    <li>curl</li>
+    <li>kubectl</li>
+    <li>terraform</li>
+    <li>helm</li>
+    <li>flyctl</li>
+    <li>railway</li>
+    <li>render</li>
+    <li>vercel</li>
+    <li>netlify</li>
+    <li>supabase</li>
+    <li>stripe</li>
+    <li>rclone</li>
+  </ul>
+</section>
 
 <section class="install">
   <h2>Install the CLI</h2>

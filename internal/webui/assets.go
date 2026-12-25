@@ -9,10 +9,11 @@ import (
 )
 
 // assets holds the HTML templates under templates/ and the static files
-// (style.css, webui.css, app.js) under static/. The server package parses
-// templates and serves static files from here.
+// (style.css, webui.css, app.js, logo.svg) plus demo media under
+// static/demos/. The server package parses templates and serves static files
+// from here.
 //
-//go:embed templates/*.html static/*
+//go:embed templates/*.html static/* static/demos/*
 var assets embed.FS
 
 // Templates returns the filesystem containing templates/*.html.
@@ -41,6 +42,12 @@ func Accessible() error {
 		"templates/tool.html", "templates/command.html", "templates/error.html",
 		"templates/install.html", "templates/docs.html",
 		"static/style.css", "static/webui.css", "static/app.js", "static/logo.svg",
+		"static/demos/demo-cast.mp4", "static/demos/demo-cast.gif",
+		"static/demos/demo-cast-poster.png", "static/demos/demo-search.gif",
+		"static/demos/demo-completion.gif", "static/demos/demo-zsh.gif",
+		"static/demos/demo-anatomy.mp4", "static/demos/demo-anatomy-poster.png",
+		"static/demos/demo-docker-search.mp4", "static/demos/demo-docker-search-poster.png",
+		"static/demos/demo-github-cast.mp4", "static/demos/demo-github-cast-poster.png",
 	}
 	for _, name := range required {
 		if _, err := fs.Stat(assets, name); err != nil {

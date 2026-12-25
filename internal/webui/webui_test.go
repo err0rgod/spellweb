@@ -232,6 +232,12 @@ func TestAccessible(t *testing.T) {
 		"templates/tool.html", "templates/command.html", "templates/error.html",
 		"templates/install.html", "templates/docs.html",
 		"static/style.css", "static/webui.css", "static/app.js", "static/logo.svg",
+		"static/demos/demo-cast.mp4", "static/demos/demo-cast.gif",
+		"static/demos/demo-cast-poster.png", "static/demos/demo-search.gif",
+		"static/demos/demo-completion.gif", "static/demos/demo-zsh.gif",
+		"static/demos/demo-anatomy.mp4", "static/demos/demo-anatomy-poster.png",
+		"static/demos/demo-docker-search.mp4", "static/demos/demo-docker-search-poster.png",
+		"static/demos/demo-github-cast.mp4", "static/demos/demo-github-cast-poster.png",
 	}
 	for _, name := range required {
 		info, err := fs.Stat(assets, name)
@@ -248,7 +254,13 @@ func TestAccessible(t *testing.T) {
 			t.Errorf("Templates() missing %s: %v", name, err)
 		}
 	}
-	for _, name := range []string{"style.css", "webui.css", "app.js", "logo.svg"} {
+	for _, name := range []string{
+		"style.css", "webui.css", "app.js", "logo.svg",
+		"demos/demo-cast.mp4", "demos/demo-cast.gif", "demos/demo-cast-poster.png",
+		"demos/demo-anatomy.mp4", "demos/demo-anatomy-poster.png",
+		"demos/demo-docker-search.mp4", "demos/demo-docker-search-poster.png",
+		"demos/demo-github-cast.mp4", "demos/demo-github-cast-poster.png",
+	} {
 		if _, err := fs.Stat(Static(), name); err != nil {
 			t.Errorf("Static() missing %s: %v", name, err)
 		}
@@ -337,6 +349,20 @@ func TestHomeTemplate(t *testing.T) {
 	assertContains(t, page, `href="/docs"`)
 	assertContains(t, page, "Full install guide")
 	assertContains(t, page, "Read the docs")
+	// Home page demo media, prompt chips, and product sections.
+	assertContains(t, page, `class="prompt-chips"`)
+	assertContains(t, page, `data-example-fill="undo last commit"`)
+	assertContains(t, page, `id="demos"`)
+	assertContains(t, page, `<video controls preload="none" playsinline poster="/static/demos/demo-cast-poster.png"`)
+	assertContains(t, page, `<source src="/static/demos/demo-cast.mp4" type="video/mp4">`)
+	assertContains(t, page, `/static/demos/demo-anatomy.mp4`)
+	assertContains(t, page, `/static/demos/demo-docker-search.mp4`)
+	assertContains(t, page, `/static/demos/demo-github-cast.mp4`)
+	for _, gif := range []string{"demo-cast.gif", "demo-search.gif", "demo-completion.gif", "demo-zsh.gif"} {
+		assertContains(t, page, `/static/demos/`+gif)
+	}
+	assertContains(t, page, "Built to be trusted")
+	assertContains(t, page, "Works with the tools you already use")
 	// Layout chrome: minimal header and quiet footer.
 	assertContains(t, page, `<header class="site-header">`)
 	assertContains(t, page, `<footer class="site-footer">`)
@@ -831,6 +857,10 @@ func TestStaticAssets(t *testing.T) {
 		if d.IsDir() {
 			return nil
 		}
+		lower := strings.ToLower(path)
+		if strings.HasSuffix(lower, ".mp4") || strings.HasSuffix(lower, ".gif") || strings.HasSuffix(lower, ".png") {
+			return nil
+		}
 		b, err := fs.ReadFile(assets, path)
 		if err != nil {
 			return err
@@ -875,13 +905,24 @@ func TestStaticAssets(t *testing.T) {
 		}
 	}
 	// API shapes used by app.js stay in sync with the design contract.
-	for _, want := range []string{"/api/search?limit=", "/api/complete?line=", "/api/cast", "data-copy-target", "data-results"} {
+	for _, want := range []string{"/api/search?limit=", "/api/complete?line=", "/api/cast", "data-copy-target", "data-results", "data-example-fill", "placeholderGoals"} {
 		if !strings.Contains(appJS, want) {
 			t.Errorf("app.js missing %q", want)
 		}
 	}
 	if !strings.Contains(appJS, "suggestions") || !strings.Contains(appJS, "hits") {
 		t.Errorf("app.js does not reference API response fields")
+	}
+	start := strings.Index(appJS, "var placeholderGoals = [")
+	if start < 0 {
+		t.Fatal("app.js missing placeholderGoals list")
+	}
+	end := strings.Index(appJS[start:], "];")
+	if end < 0 {
+		t.Fatal("app.js placeholderGoals list is not closed")
+	}
+	if goals := strings.Count(appJS[start:start+end], "'") / 2; goals < 10 {
+		t.Errorf("app.js placeholderGoals has %d goals, want at least 10", goals)
 	}
 
 	// style.css: dark mode, focus outlines, table overflow, print styles.

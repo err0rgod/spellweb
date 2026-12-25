@@ -1,6 +1,8 @@
 package server
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"html/template"
 	"io/fs"
 	"net/http"
@@ -35,6 +37,14 @@ type pageSet struct {
 
 func templateFuncs() template.FuncMap {
 	return template.FuncMap{
+		"asset": func(name string) string {
+			data, err := fs.ReadFile(webui.Static(), name)
+			if err != nil {
+				return "/static/" + name
+			}
+			sum := sha256.Sum256(data)
+			return "/static/" + name + "?v=" + hex.EncodeToString(sum[:6])
+		},
 		"join": func(items []string, sep string) string { return strings.Join(items, sep) },
 		"deref": func(p *string) string {
 			if p == nil {

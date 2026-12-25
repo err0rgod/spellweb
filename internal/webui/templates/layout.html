@@ -6,16 +6,16 @@
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#141414">
 <title>{{.Title}}</title>
-<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/static/style.css">
-<link rel="stylesheet" href="/static/webui.css">
+<link rel="icon" href="{{asset "logo.svg"}}" type="image/svg+xml">
+<link rel="stylesheet" href="{{asset "style.css"}}">
+<link rel="stylesheet" href="{{asset "webui.css"}}">
 </head>
 <body{{if .Active}} class="page-{{.Active}}"{{end}}>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="frame header-inner">
     <div class="header-left">
-      <a class="brand" href="/"><img class="brand-logo" src="/static/logo.svg" alt="" width="24" height="24"><span>spell</span></a>
+      <a class="brand" href="/"><img class="brand-logo" src="{{asset "logo.svg"}}" alt="" width="24" height="24"><span>spell</span></a>
       <nav class="site-nav" aria-label="Primary">
         <a href="/"{{if eq .Active "home"}} class="active" aria-current="page"{{end}}>Ask</a>
         <a href="/tools"{{if eq .Active "tools"}} class="active" aria-current="page"{{end}}>Tools</a>
@@ -90,7 +90,7 @@
   </div>
   <div class="footer-base">
     <div class="frame footer-base-inner">
-      <div class="footer-meta"><img class="footer-logo" src="/static/logo.svg" alt="" width="18" height="18"><strong>spell</strong><span>MIT</span></div>
+      <div class="footer-meta"><img class="footer-logo" src="{{asset "logo.svg"}}" alt="" width="18" height="18"><strong>spell</strong><span>MIT</span></div>
       <div class="theme-switch" role="group" aria-label="Color theme" data-theme-switch hidden>
         <button type="button" data-theme-set="light" aria-label="Light theme" aria-pressed="false">
           <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3"/></svg>
@@ -105,7 +105,7 @@
     </div>
   </div>
 </footer>
-<script src="/static/app.js" defer></script>
+<script src="{{asset "app.js"}}" defer></script>
 </body>
 </html>
 {{end}}

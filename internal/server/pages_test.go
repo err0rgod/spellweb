@@ -182,24 +182,26 @@ func TestHomePageRendering(t *testing.T) {
 		t.Fatalf("content type = %q", ct)
 	}
 	for _, want := range []string{
-		"<h1>Ask for a command. Get a grounded one.</h1>",
+		"<h1>Look up real CLI commands.</h1>",
+		`class="hero hero-compact"`,
 		`>spell</a>`,
 		"data-search-form",
 		`aria-label="Ask for a command"`,
 		`value="undo last commit"`,
 		"data-results",
-		"Matching commands",
+		"<h2>Results</h2>",
 		`href="/command/git:commit"`,
 		"git commit",
 		"Record changes",
-		"Install the CLI",
+		"<h2>Install</h2>",
 		"curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh",
 		"irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex",
 		`data-copy-target="#install-unix"`,
 		`data-copy-target="#install-win"`,
-		">Browse tools</a>",
+		">Tools</a>",
 		"https://github.com/err0rgod/spell",
-		">License</a>",
+		">Privacy</a>",
+		">GitHub</a>",
 		`href="/install"`,
 		`href="/docs"`,
 		`href="/static/style.css"`,
@@ -207,8 +209,10 @@ func TestHomePageRendering(t *testing.T) {
 		`id="demos"`,
 		`data-demo-stage`,
 		`/static/demos/demo-cast.mp4`,
+		`/static/demos/demo-docker-search.mp4`,
 		`/static/demos/demo-anatomy.mp4`,
-		`/static/demos/demo-search.gif`,
+		`/static/demos/demo-completion.gif`,
+		`/static/demos/demo-zsh.gif`,
 		`data-example-fill="undo last commit"`,
 	} {
 		if !strings.Contains(html, want) {
@@ -218,8 +222,8 @@ func TestHomePageRendering(t *testing.T) {
 	if strings.Contains(html, "data-cast-form") {
 		t.Fatal("cast form must be hidden when web cast is disabled")
 	}
-	// The minimal home page must not carry old marketing clutter.
-	for _, unwanted := range []string{"tool-card", "Examples:", "commands and", "tools-overview"} {
+	// The minimal home page must not carry old marketing clutter or duplicate demos.
+	for _, unwanted := range []string{"tool-card", "Examples:", "commands and", "tools-overview", "demo-github-cast.mp4", "demo-search.gif", "hero-aside", "hero-meta", "Why it stays reliable", "Browse tools", ">License</a>"} {
 		if strings.Contains(html, unwanted) {
 			t.Fatalf("home page unexpectedly contains %q", unwanted)
 		}
@@ -256,10 +260,10 @@ func TestInstallPage(t *testing.T) {
 		">Tools</a>",
 		">Docs</a>",
 		`href="/install" class="active" aria-current="page"`,
-		">Browse tools</a>",
+		">Privacy</a>",
 		`href="/docs"`,
 		"https://github.com/err0rgod/spell",
-		">License</a>",
+		">GitHub</a>",
 		"curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh",
 		"irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex",
 		`data-copy-target="#install-unix"`,
@@ -303,10 +307,10 @@ func TestDocsPage(t *testing.T) {
 		">Tools</a>",
 		">Install</a>",
 		`href="/docs" class="active" aria-current="page"`,
-		">Browse tools</a>",
+		">Privacy</a>",
 		`href="/install"`,
 		"https://github.com/err0rgod/spell",
-		">License</a>",
+		">GitHub</a>",
 		`spell "undo last commit"`,
 		"does not invent flags",
 	} {
@@ -352,8 +356,8 @@ func TestHomePageShowsCastFormWhenEnabled(t *testing.T) {
 	for _, want := range []string{
 		"data-cast-form",
 		"data-cast-result",
-		"<h1>Ask for a command. Get a grounded one.</h1>",
-		"Install the CLI",
+		"<h1>Look up real CLI commands.</h1>",
+		"<h2>Install</h2>",
 		"install.sh | sh",
 		"install.ps1 | iex",
 	} {
@@ -411,7 +415,7 @@ func TestHomePageRendersWhenSpellListFails(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d", res.StatusCode)
 	}
-	if !strings.Contains(html, "<h1>Ask for a command. Get a grounded one.</h1>") {
+	if !strings.Contains(html, "<h1>Look up real CLI commands.</h1>") {
 		t.Fatal("home page must render without the tool list")
 	}
 	if strings.Contains(html, "cast failed") {
@@ -426,10 +430,13 @@ func TestToolsPage(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d logs=%s", res.StatusCode, env.logs.String())
 	}
-	for _, want := range []string{"git", "docker", "3 commands", "1 commands", "Distributed version control", "Container engine", `href="/tools/docker"`} {
+	for _, want := range []string{"git", "docker", "3 commands", "1 command", "Distributed version control", "Container engine", `href="/tools/docker"`} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("tools page missing %q", want)
 		}
+	}
+	if strings.Contains(html, "1 commands") {
+		t.Fatal("tools page must singularize 1 command")
 	}
 	if strings.Contains(html, ">aws<") {
 		t.Fatal("uninstalled tool shown on tools page")
@@ -454,7 +461,7 @@ func TestToolPageAndFilters(t *testing.T) {
 	if !strings.Contains(html, "git commit") || strings.Contains(html, "/command/git:log") {
 		t.Fatalf("q=amend filter wrong:\n%s", html)
 	}
-	if !strings.Contains(html, "Showing 1 of 1 matching commands (3 total).") {
+	if !strings.Contains(html, "Showing 1 of 1 matching (3 total).") {
 		t.Fatalf("expected filtered count line, logs=%s", env.logs.String())
 	}
 	// Filter by group.
@@ -551,9 +558,11 @@ func TestCommandPage(t *testing.T) {
 		"Related commands",
 		"/command/git:push",
 		"git-commit(1)",
-		"synopsis: <code>git commit [options]</code>",
-		"2 options below change how it behaves",
-		"1 positional values below tell it what to act on",
+		`<p class="command-synopsis"><code>git commit [options]</code></p>`,
+		"<dd>2 flags</dd>",
+		"<dd>1 argument</dd>",
+		`data-label="Flag"`,
+		"entry git:commit",
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("command page missing %q", want)

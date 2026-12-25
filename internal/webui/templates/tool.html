@@ -7,7 +7,7 @@
   <div class="tool-meta">
     {{if $t.Version}}<span>version {{$t.Version}}</span>{{end}}
     {{if $t.Aliases}}<span>aliases: {{join $t.Aliases ", "}}</span>{{end}}
-    <span>{{$d.Total}} commands</span>
+    <span>{{if eq $d.Total 1}}1 command{{else}}{{$d.Total}} commands{{end}}</span>
     {{if or $d.Filter $d.Group}}<span>{{$d.TotalMatch}} matching</span>{{end}}
   </div>
 </section>
@@ -19,26 +19,35 @@
   {{if or $d.Filter $d.Group}}<a class="button-link" href="/tools/{{$t.ID}}">Clear</a>{{end}}
 </form>
 
-<nav class="group-chips" aria-label="Filter by group">
-  <a href="/tools/{{$t.ID}}{{if $d.Filter}}?q={{urlquery $d.Filter}}{{end}}"{{if eq $d.Group ""}} class="active" aria-current="page"{{end}}>All ({{$d.Total}})</a>
-  {{range $d.Groups}}{{if .Name}}
-  <a href="/tools/{{$t.ID}}?group={{urlquery .Name}}{{if $d.Filter}}&amp;q={{urlquery $d.Filter}}{{end}}"{{if eq $d.Group .Name}} class="active" aria-current="page"{{end}}>{{.Name}} ({{.Count}})</a>
-  {{end}}{{end}}
-</nav>
+{{if $d.Groups}}
+<details class="group-drawer"{{if $d.Group}} open{{end}}>
+  <summary>Filter by command group ({{len $d.Groups}})</summary>
+  <nav class="group-chips" aria-label="Filter by group">
+    <a href="/tools/{{$t.ID}}{{if $d.Filter}}?q={{urlquery $d.Filter}}{{end}}"{{if eq $d.Group ""}} class="active" aria-current="page"{{end}}>All ({{$d.Total}})</a>
+    {{range $d.Groups}}{{if .Name}}
+    <a href="/tools/{{$t.ID}}?group={{urlquery .Name}}{{if $d.Filter}}&amp;q={{urlquery $d.Filter}}{{end}}"{{if eq $d.Group .Name}} class="active" aria-current="page"{{end}}>{{.Name}} ({{.Count}})</a>
+    {{end}}{{end}}
+  </nav>
+</details>
+{{end}}
 
 {{if eq $d.TotalMatch 0}}
 <p class="empty">No commands or flags match {{if $d.Filter}}"{{$d.Filter}}"{{else}}this filter{{end}}.</p>
 {{else}}
-<p class="result-count">Showing {{len $d.Entries}} of {{$d.TotalMatch}} matching commands ({{$d.Total}} total).</p>
+{{if or $d.Filter $d.Group}}
+<p class="result-count">Showing {{len $d.Entries}} of {{$d.TotalMatch}} matching ({{$d.Total}} total).</p>
+{{else}}
+<p class="result-count">Showing {{len $d.Entries}} of {{$d.Total}}.</p>
+{{end}}
 <div class="command-list">
   {{range $d.Entries}}
   <article class="command-row">
     <h3><a href="/command/{{.ID}}"><code>{{cmdline . $t.Name}}</code></a></h3>
     <p>{{.Summary}}</p>
     <div class="command-row-meta">
-      {{if .Flags}}<span>{{len .Flags}} flags</span>{{end}}
-      {{if .Args}}<span>{{len .Args}} args</span>{{end}}
-      {{if .Examples}}<span>{{len .Examples}} examples</span>{{end}}
+      {{if .Flags}}<span>{{if eq (len .Flags) 1}}1 flag{{else}}{{len .Flags}} flags{{end}}</span>{{end}}
+      {{if .Args}}<span>{{if eq (len .Args) 1}}1 arg{{else}}{{len .Args}} args{{end}}</span>{{end}}
+      {{if .Examples}}<span>{{if eq (len .Examples) 1}}1 example{{else}}{{len .Examples}} examples{{end}}</span>{{end}}
       {{if risk .RiskHints}}<span class="badge badge-danger">destructive</span>{{end}}
     </div>
     {{if .Flags}}

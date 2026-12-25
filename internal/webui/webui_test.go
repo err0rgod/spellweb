@@ -230,7 +230,7 @@ func TestAccessible(t *testing.T) {
 	required := []string{
 		"templates/layout.html", "templates/home.html", "templates/tools.html",
 		"templates/tool.html", "templates/command.html", "templates/error.html",
-		"templates/install.html", "templates/docs.html",
+		"templates/install.html", "templates/docs.html", "templates/privacy.html",
 		"static/style.css", "static/webui.css", "static/app.js", "static/logo.svg",
 		"static/demos/demo-cast.mp4", "static/demos/demo-cast.gif",
 		"static/demos/demo-cast-poster.png", "static/demos/demo-search.gif",
@@ -249,7 +249,7 @@ func TestAccessible(t *testing.T) {
 		}
 	}
 	// Templates() and Static() must expose the same roots.
-	for _, name := range []string{"layout.html", "home.html", "tools.html", "tool.html", "command.html", "error.html", "install.html", "docs.html"} {
+	for _, name := range []string{"layout.html", "home.html", "tools.html", "tool.html", "command.html", "error.html", "install.html", "docs.html", "privacy.html"} {
 		if _, err := fs.Stat(Templates(), name); err != nil {
 			t.Errorf("Templates() missing %s: %v", name, err)
 		}
@@ -269,7 +269,7 @@ func TestAccessible(t *testing.T) {
 
 func TestTemplateDefinitionsExist(t *testing.T) {
 	tmpl := parseTemplates(t)
-	for _, name := range []string{"head", "foot", "home.html", "tools.html", "tool.html", "command.html", "error.html", "install.html", "docs.html"} {
+	for _, name := range []string{"head", "foot", "home.html", "tools.html", "tool.html", "command.html", "error.html", "install.html", "docs.html", "privacy.html"} {
 		if tmpl.Lookup(name) == nil {
 			t.Errorf("template %q is not defined", name)
 		}
@@ -327,55 +327,86 @@ func TestHomeTemplate(t *testing.T) {
 	tmpl := parseTemplates(t)
 	page := execTemplate(t, tmpl, "home.html", safeSearchPage())
 
-	assertContains(t, page, "<h1>Ask for a command. Get a grounded one.</h1>")
+	assertContains(t, page, `class="hero hero-compact"`)
+	assertContains(t, page, "<h1>Look up real CLI commands.</h1>")
 	assertContains(t, page, `data-cast-form`)
 	assertContains(t, page, `data-cast-result`)
 	assertContains(t, page, `aria-live="polite"`)
 	assertContains(t, page, `value="undo last commit"`)
 	assertContains(t, page, `aria-label="Ask for a command"`)
-	// Server-rendered fallback search results for the query.
+	// Server-rendered fallback search results appear directly below the hero.
 	assertContains(t, page, `data-results`)
-	assertContains(t, page, "Matching commands")
+	assertContains(t, page, "<h2>Results</h2>")
+	assertContains(t, page, `data-search-result`)
+	assertContains(t, page, `data-entry-id="git:commit"`)
+	assertContains(t, page, `data-position="1"`)
 	assertContains(t, page, `href="/command/git:commit"`)
 	assertContains(t, page, `git commit`)
 	assertContains(t, page, "Record changes")
+	if strings.Index(page, "data-results") > strings.Index(page, `id="demos"`) {
+		t.Errorf("expected results section before demos section")
+	}
 	// Quick install strip with both one-liners, platform tabs, and copy buttons.
-	assertContains(t, page, "Install the CLI")
+	assertContains(t, page, "<h2>Install</h2>")
 	assertContains(t, page, `data-os-switcher`)
 	assertContains(t, page, "curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh")
 	assertContains(t, page, "irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex")
+	assertContains(t, page, `class="code-box"`)
 	assertContains(t, page, `data-copy-target="#install-unix"`)
 	assertContains(t, page, `data-copy-target="#install-win"`)
 	assertContains(t, page, `href="/install"`)
-	assertContains(t, page, `href="/docs"`)
-	assertContains(t, page, "Full install guide")
-	assertContains(t, page, "Read the docs")
-	// Tabbed terminal demo stage, prompt examples, and reliable architecture sections.
+	assertContains(t, page, `href="/tools"`)
+	assertContains(t, page, "Install guide")
+	assertContains(t, page, "All tools")
+	// Tabbed terminal demo stage, prompt examples, how-it-works, and tool packs.
 	assertContains(t, page, `class="prompt-examples"`)
 	assertContains(t, page, `data-example-fill="undo last commit"`)
+	assertContains(t, page, `data-example-fill="purge cloudflare cache"`)
+	assertContains(t, page, `data-example-fill="restart a docker container"`)
 	assertContains(t, page, `id="demos"`)
 	assertContains(t, page, `data-demo-stage`)
+	assertContains(t, page, `<h2 id="demos-title">In the terminal</h2>`)
 	assertContains(t, page, `<video controls preload="none" playsinline poster="/static/demos/demo-cast-poster.png"`)
 	assertContains(t, page, `<source src="/static/demos/demo-cast.mp4" type="video/mp4">`)
-	assertContains(t, page, `/static/demos/demo-anatomy.mp4`)
 	assertContains(t, page, `/static/demos/demo-docker-search.mp4`)
-	assertContains(t, page, `/static/demos/demo-github-cast.mp4`)
-	for _, gif := range []string{"demo-search.gif", "demo-completion.gif", "demo-zsh.gif"} {
+	assertContains(t, page, `/static/demos/demo-anatomy.mp4`)
+	for _, gif := range []string{"demo-completion.gif", "demo-zsh.gif"} {
 		assertContains(t, page, `/static/demos/`+gif)
 	}
-	assertContains(t, page, "Why it stays reliable")
-	assertContains(t, page, "19 tool packs")
+	assertContains(t, page, `class="demo-frame demo-frame-gif"`)
+	assertNotContains(t, page, `/static/demos/demo-github-cast.mp4`)
+	assertNotContains(t, page, `/static/demos/demo-search.gif`)
+	assertNotContains(t, page, `/static/demos/demo-cast.gif`)
+	assertContains(t, page, "How it works")
+	assertContains(t, page, "Local spellbook")
+	assertContains(t, page, "Checked flags")
+	assertContains(t, page, "Argv execution")
+	assertContains(t, page, "Tool packs")
+	for _, pack := range []string{
+		"aws", "az", "cloudflare", "curl", "docker", "flyctl", "gcloud", "gh",
+		"git", "helm", "kubectl", "netlify", "railway", "rclone", "render",
+		"stripe", "supabase", "terraform", "vercel",
+	} {
+		assertContains(t, page, `href="/?q=`+pack+`">`+pack+`</a>`)
+	}
 	// Layout chrome: minimal header and quiet footer.
 	assertContains(t, page, `<header class="site-header">`)
 	assertContains(t, page, `<footer class="site-footer">`)
-	assertContains(t, page, `>Browse tools</a>`)
-	assertContains(t, page, `>License</a>`)
-	// No marketing clutter from the old home page.
-	assertNotContains(t, page, "tool-card")
-	assertNotContains(t, page, "Examples:")
-	assertNotContains(t, page, "commands and")
-	assertNotContains(t, page, "Built to be trusted")
-	assertNotContains(t, page, "Works with the tools you already use")
+	assertContains(t, page, `<div class="footer-meta"><strong>spell</strong><span>MIT</span></div>`)
+	assertContains(t, page, `>Tools</a>`)
+	assertContains(t, page, `>Privacy</a>`)
+	assertContains(t, page, `>GitHub</a>`)
+	// No marketing clutter or removed elements.
+	for _, unwanted := range []string{
+		"tool-card", "Examples:", "commands and", "Built to be trusted",
+		"Works with the tools you already use", "hero-meta", "hero-aside",
+		"Why it stays reliable", "All recordings on GitHub", "01 / SPELLBOOK",
+		"Cast (sound)", "12s MP4 with sound", "Run it locally",
+		"Browse tools", ">Demos</a>", ">License</a>", "offline-first CLI companion",
+		"Cast output is validated against the spellbook.",
+	} {
+		assertNotContains(t, page, unwanted)
+	}
 }
 
 func TestHomeTemplateCastDisabled(t *testing.T) {
@@ -396,7 +427,7 @@ func TestHomeTemplateCastDisabled(t *testing.T) {
 	// Server-rendered hits still render for the fallback query.
 	assertContains(t, page, `href="/command/git:commit"`)
 	// The install section stays available in fallback mode.
-	assertContains(t, page, "Install the CLI")
+	assertContains(t, page, "<h2>Install</h2>")
 	assertContains(t, page, `href="/install"`)
 	assertContains(t, page, `href="/docs"`)
 }
@@ -410,8 +441,10 @@ func TestHomeTemplateEmptyQuery(t *testing.T) {
 	hd.Hits = nil
 	p.Data = hd
 	page := execTemplate(t, tmpl, "home.html", p)
+	assertContains(t, page, `class="hero"`)
+	assertNotContains(t, page, `hero-compact`)
 	assertContains(t, page, `value=""`)
-	assertNotContains(t, page, "Matching commands")
+	assertNotContains(t, page, "<h2>Results</h2>")
 	// With cast enabled and no query, no fallback section renders.
 	assertNotContains(t, page, "data-results")
 
@@ -421,7 +454,7 @@ func TestHomeTemplateEmptyQuery(t *testing.T) {
 	// With cast disabled and no query, the fallback section waits hidden.
 	assertContains(t, page, `data-results`)
 	assertContains(t, page, `hidden`)
-	assertNotContains(t, page, "Matching commands</h2>\n  <p class=\"note\" data-result-empty>S")
+	assertNotContains(t, page, "Results</h2>\n  <p class=\"note\" data-result-empty>S")
 }
 
 func TestInstallTemplate(t *testing.T) {
@@ -444,8 +477,9 @@ func TestInstallTemplate(t *testing.T) {
 	assertContains(t, page, ">Ask</a>")
 	assertContains(t, page, ">Tools</a>")
 	assertContains(t, page, ">Docs</a>")
-	assertContains(t, page, ">Browse tools</a>")
-	assertContains(t, page, ">License</a>")
+	assertContains(t, page, ">Privacy</a>")
+	assertContains(t, page, ">GitHub</a>")
+	assertContains(t, page, `class="code-box"`)
 	assertContains(t, page, `id="install-unix"`)
 	assertContains(t, page, "curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh")
 	assertContains(t, page, `data-copy-target="#install-unix"`)
@@ -457,7 +491,7 @@ func TestInstallTemplate(t *testing.T) {
 		assertContains(t, page, `href="#`+anchor+`"`)
 	}
 	assertContains(t, page, "spell --version")
-	assertContains(t, page, "verifies checksums")
+	assertContains(t, page, "Verifies checksums")
 	assertContains(t, page, "SPELL_VERSION")
 	assertContains(t, page, "SPELL_INSTALL_DIR")
 	assertContains(t, page, "/usr/local/bin")
@@ -466,7 +500,16 @@ func TestInstallTemplate(t *testing.T) {
 	assertContains(t, page, "SPELL_NO_COMPLETION")
 	assertContains(t, page, "SPELL_NO_PREDICTOR")
 	assertContains(t, page, "SPELL_NO_ZSH_AUTOCOMPLETE")
+	assertContains(t, page, "-Version")
+	assertContains(t, page, "-Dir")
+	assertContains(t, page, "-NoPath")
+	assertContains(t, page, "-NoCompletion")
+	assertContains(t, page, "-NoPredictor")
+	assertContains(t, page, `%LOCALAPPDATA%\Programs\spell`)
 	assertContains(t, page, `scope="col"`)
+	assertContains(t, page, `data-label="Platform"`)
+	assertContains(t, page, `data-label="Architectures"`)
+	assertContains(t, page, `data-label="Archive"`)
 	assertContains(t, page, "spell_&lt;tag&gt;_linux_&lt;arch&gt;.tar.gz")
 	assertContains(t, page, "spell_&lt;tag&gt;_darwin_&lt;arch&gt;.tar.gz")
 	assertContains(t, page, "spell_&lt;tag&gt;_windows_&lt;arch&gt;.zip")
@@ -482,9 +525,10 @@ func TestInstallTemplate(t *testing.T) {
 	assertContains(t, page, "git clone https://github.com/err0rgod/spell.git")
 	assertContains(t, page, "go build ./cmd/spell")
 	assertContains(t, page, "https://github.com/err0rgod/spell/releases/latest")
-	assertContains(t, page, "https://github.com/err0rgod/spell/blob/master/README.md")
 	assertContains(t, page, "https://github.com/err0rgod/spellweb/blob/master/docs/deploy.md")
 	assertContains(t, page, "not the spellweb server")
+	assertNotContains(t, page, "upstream README")
+	assertNotContains(t, page, "from the install.sh header")
 	assertNotContains(t, page, "dynamic-query-should-not-appear")
 	assertNotContains(t, page, "dynamic-error-should-not-appear")
 	assertNotContains(t, page, "TOKENHARBOR")
@@ -510,18 +554,18 @@ func TestDocsTemplate(t *testing.T) {
 	assertContains(t, page, ">Ask</a>")
 	assertContains(t, page, ">Tools</a>")
 	assertContains(t, page, ">Install</a>")
-	assertContains(t, page, ">Browse tools</a>")
-	assertContains(t, page, ">License</a>")
+	assertContains(t, page, ">Privacy</a>")
+	assertContains(t, page, ">GitHub</a>")
 	for _, anchor := range []string{"about", "web", "cli", "cast", "packs", "safety", "shell", "more"} {
 		assertContains(t, page, `id="`+anchor+`"`)
 		assertContains(t, page, `href="#`+anchor+`"`)
 	}
-	assertContains(t, page, "offline-first command companion")
+	assertContains(t, page, "Offline lookup, command anatomy, and grounded cast from one binary.")
 	assertContains(t, page, "does not invent flags")
-	assertContains(t, page, "hosted cast when the server enables it, otherwise search")
+	assertContains(t, page, "hosted cast when enabled on the server, or search otherwise")
 	assertContains(t, page, `href="/tools"`)
-	assertContains(t, page, "Spellbook pages come from the spell CLI on the server")
-	assertContains(t, page, "Install and docs pages are static")
+	assertContains(t, page, `<code>/command/{id}</code>`)
+	assertContains(t, page, `href="/privacy"`)
 	assertContains(t, page, `spell "undo last commit"`)
 	assertContains(t, page, "spell git commit --amend")
 	assertContains(t, page, `spell cast "create an ec2 instance and attach an elastic ip"`)
@@ -534,16 +578,17 @@ func TestDocsTemplate(t *testing.T) {
 	assertContains(t, page, "SPELL_CAST_MODE=direct")
 	assertContains(t, page, "SPELL_CAST_MODE=server")
 	assertContains(t, page, "spell add gh docker kubectl terraform")
-	assertContains(t, page, "Bootstrap packs are git and curl")
+	assertContains(t, page, "Bootstrap packs are <code>git</code> and <code>curl</code>.")
 	assertContains(t, page, "spell list")
 	assertContains(t, page, "spell update")
-	assertContains(t, page, "AWS CLI")
-	assertContains(t, page, "Azure")
-	assertContains(t, page, "gcloud")
-	assertContains(t, page, "Cloudflare")
-	assertContains(t, page, "GitHub CLI")
-	assertContains(t, page, "Kubernetes")
-	assertContains(t, page, "Terraform")
+	for _, pack := range []string{
+		"aws", "az", "cloudflare", "curl", "docker", "flyctl", "gcloud", "gh",
+		"git", "helm", "kubectl", "netlify", "railway", "rclone", "render",
+		"stripe", "supabase", "terraform", "vercel",
+	} {
+		assertContains(t, page, `<code>`+pack+`</code>`)
+	}
+	assertNotContains(t, page, "and others")
 	assertContains(t, page, "never through a shell")
 	assertContains(t, page, "--allow-destructive")
 	assertContains(t, page, "&lt;placeholders&gt;")
@@ -552,12 +597,24 @@ func TestDocsTemplate(t *testing.T) {
 	assertContains(t, page, "zsh-autocomplete")
 	assertContains(t, page, "PowerShell 7.2+")
 	assertContains(t, page, "SpellPredictor")
+	assertNotContains(t, page, "fish uses its completions")
 	assertContains(t, page, "https://github.com/err0rgod/spell/blob/master/docs/reference.md")
 	assertContains(t, page, "https://github.com/err0rgod/spell/blob/master/docs/architecture.md")
 	assertContains(t, page, "https://github.com/err0rgod/spellweb/blob/master/docs/design.md")
 	assertContains(t, page, `href="/install"`)
 	assertNotContains(t, page, "dynamic-query-should-not-appear")
 	assertNotContains(t, page, "dynamic-error-should-not-appear")
+}
+
+func TestPrivacyTemplate(t *testing.T) {
+	tmpl := parseTemplates(t)
+	page := execTemplate(t, tmpl, "privacy.html", testPage{
+		Title: "spell - privacy",
+	})
+	assertContains(t, page, `<article class="doc-article">`)
+	assertContains(t, page, "<h1>Privacy</h1>")
+	assertContains(t, page, "SPELLWEB_TELEMETRY=0")
+	assertContains(t, page, "90 days")
 }
 
 func TestHomeTemplateSearchFailed(t *testing.T) {
@@ -576,14 +633,16 @@ func TestToolsTemplate(t *testing.T) {
 	tmpl := parseTemplates(t)
 	page := execTemplate(t, tmpl, "tools.html", testPage{
 		Title: "Tools - Spell", Active: "tools",
-		Tools: []testToolInfo{sampleTool(), {ID: "curl", Name: "curl", Summary: "Transfer data", Version: "8.0", EntryCount: 5}},
+		Tools: []testToolInfo{sampleTool(), {ID: "curl", Name: "curl", Summary: "Transfer data", Version: "8.0", EntryCount: 1}},
 	})
 	assertContains(t, page, "<h1>Tools</h1>")
 	assertContains(t, page, `aria-current="page"`)
 	assertContains(t, page, `href="/tools/git"`)
 	assertContains(t, page, `href="/tools/curl"`)
 	assertContains(t, page, "aliases: git-scm")
-	assertContains(t, page, "5 commands")
+	assertContains(t, page, "12 commands")
+	assertContains(t, page, "1 command")
+	assertNotContains(t, page, "1 commands")
 
 	empty := execTemplate(t, tmpl, "tools.html", testPage{Title: "Tools", Active: "tools"})
 	assertContains(t, empty, "No tools are installed")
@@ -615,11 +674,14 @@ func TestToolTemplateWithFilterAndPages(t *testing.T) {
 	page := execTemplate(t, tmpl, "tool.html", sampleToolPage())
 
 	assertContains(t, page, "<h1>git</h1>")
+	assertNotContains(t, page, "git <span class=\"muted\">git</span>")
 	assertContains(t, page, "12 commands")
 	assertContains(t, page, "7 matching")
+	assertContains(t, page, `<details class="group-drawer" open>`)
+	assertContains(t, page, "Filter by command group (2)")
 	assertContains(t, page, `class="active"`)
 	assertContains(t, page, "commit (3)")
-	assertContains(t, page, "Showing 1 of 7 matching commands (12 total).")
+	assertContains(t, page, "Showing 1 of 7 matching (12 total).")
 	assertContains(t, page, `aria-label="Pagination"`)
 	assertContains(t, page, `rel="prev"`)
 	assertContains(t, page, `rel="next"`)
@@ -630,6 +692,10 @@ func TestToolTemplateWithFilterAndPages(t *testing.T) {
 	assertContains(t, page, "group=commit")
 	assertContains(t, page, `href="/tools/git?page=3&amp;q=commit&amp;group=commit" rel="next"`)
 	assertContains(t, page, "Record changes to the repository")
+	assertContains(t, page, "1 arg")
+	assertContains(t, page, "1 example")
+	assertNotContains(t, page, "1 args")
+	assertNotContains(t, page, "1 examples")
 }
 
 func TestToolTemplatePaginationEdgesAndEmpty(t *testing.T) {
@@ -648,13 +714,28 @@ func TestToolTemplatePaginationEdgesAndEmpty(t *testing.T) {
 	page := execTemplate(t, tmpl, "tool.html", p)
 	assertContains(t, page, `rel="next"`)
 	assertNotContains(t, page, `rel="prev"`)
-	assertContains(t, page, "70 matching")
+	assertContains(t, page, `<details class="group-drawer">`)
+	assertContains(t, page, "Showing 1 of 70.")
+	assertNotContains(t, page, "70 matching")
 
 	d.Page = 1
 	d.Pages = 1
 	p.Data = d
 	page = execTemplate(t, tmpl, "tool.html", p)
 	assertNotContains(t, page, `class="pager"`)
+
+	// Singular command count and empty groups omits drawer.
+	d.Groups = nil
+	d.Total = 1
+	d.TotalMatch = 1
+	d.Entries[0].Flags = sampleEntry().Flags[:1]
+	p.Data = d
+	page = execTemplate(t, tmpl, "tool.html", p)
+	assertContains(t, page, "1 command")
+	assertNotContains(t, page, "1 commands")
+	assertContains(t, page, "1 flag")
+	assertNotContains(t, page, "1 flags")
+	assertNotContains(t, page, "group-drawer")
 
 	// Empty filtered result.
 	d.Entries = nil
@@ -692,8 +773,16 @@ func TestCommandTemplate(t *testing.T) {
 	assertContains(t, page, "Copy command")
 	assertNotContains(t, page, "<script>")
 
-	// Destructive badge and flag anatomy.
+	// Destructive badge, anatomy, and flag table.
 	assertContains(t, page, `<span class="badge badge-danger">destructive</span>`)
+	assertContains(t, page, `<p class="command-synopsis"><code>git commit [options]</code></p>`)
+	assertContains(t, page, "<h2>Anatomy</h2>")
+	assertContains(t, page, "<dd>4 flags</dd>")
+	assertContains(t, page, "<dd>1 argument</dd>")
+	assertNotContains(t, page, "The binary to run")
+	assertNotContains(t, page, "selects the operation inside")
+	assertNotContains(t, page, "positional values below tell it what to act on")
+	assertNotContains(t, page, `<span class="badge">entry git:commit</span>`)
 	assertContains(t, page, "<h2>Flags <span class=\"count\">4</span></h2>")
 	assertContains(t, page, `data-filter-target="#flag-table"`)
 	assertContains(t, page, `id="flag-table"`)
@@ -701,6 +790,10 @@ func TestCommandTemplate(t *testing.T) {
 	assertContains(t, page, `href="#flag-message"`)
 	assertContains(t, page, `id="flag-amend"`)
 	assertContains(t, page, `href="#flag-amend"`)
+	assertContains(t, page, `data-label="Flag"`)
+	assertContains(t, page, `data-label="Short"`)
+	assertContains(t, page, `data-label="Type"`)
+	assertContains(t, page, `data-label="Description"`)
 	assertContains(t, page, "<code>--message</code>")
 	assertContains(t, page, "<code>-m</code>")
 	assertContains(t, page, `<span class="badge badge-danger">required</span>`)
@@ -709,11 +802,14 @@ func TestCommandTemplate(t *testing.T) {
 
 	// Arguments, examples, related, source.
 	assertContains(t, page, "<h2>Arguments <span class=\"count\">1</span></h2>")
+	assertContains(t, page, `data-label="Name"`)
+	assertContains(t, page, `data-label="Required"`)
 	assertContains(t, page, "<code>pathspec...</code>")
 	assertContains(t, page, "git commit -m &#34;Initial commit&#34;")
 	assertContains(t, page, `href="/command/git:revert"`)
 	assertContains(t, page, "git revert")
 	assertContains(t, page, "git-commit(1)")
+	assertContains(t, page, "entry git:commit")
 
 	// Active nav: command pages have no active tab, so no aria-current on nav.
 	assertNotContains(t, page, `aria-current="page"`)
@@ -801,6 +897,7 @@ func TestAllPagesAccessibilityBaseline(t *testing.T) {
 		"command.html": execTemplate(t, tmpl, "command.html", testPage{Title: "cmd", Data: testCommandPageData{Entry: sampleEntry(), Tool: sampleTool(), ToolName: "git", FlagCount: 4, ArgCount: 1}}),
 		"install.html": execTemplate(t, tmpl, "install.html", testPage{Title: "spell - install", Active: "install"}),
 		"docs.html":    execTemplate(t, tmpl, "docs.html", testPage{Title: "spell - docs", Active: "docs"}),
+		"privacy.html": execTemplate(t, tmpl, "privacy.html", testPage{Title: "spell - privacy"}),
 	}
 	for name, page := range pages {
 		if !strings.Contains(page, `<html lang="en">`) {
@@ -909,24 +1006,16 @@ func TestStaticAssets(t *testing.T) {
 		}
 	}
 	// API shapes used by app.js stay in sync with the design contract.
-	for _, want := range []string{"/api/search?limit=", "/api/complete?line=", "/api/cast", "data-copy-target", "data-results", "data-example-fill", "placeholderGoals"} {
+	for _, want := range []string{"/api/search?limit=", "/api/complete?line=", "/api/cast", "data-copy-target", "data-results", "data-example-fill", "scrollIntoView", "Flags checked against the spellbook. Review before running."} {
 		if !strings.Contains(appJS, want) {
 			t.Errorf("app.js missing %q", want)
 		}
 	}
+	if strings.Contains(appJS, "placeholderGoals") {
+		t.Errorf("app.js unexpectedly contains placeholderGoals typing loop")
+	}
 	if !strings.Contains(appJS, "suggestions") || !strings.Contains(appJS, "hits") {
 		t.Errorf("app.js does not reference API response fields")
-	}
-	start := strings.Index(appJS, "var placeholderGoals = [")
-	if start < 0 {
-		t.Fatal("app.js missing placeholderGoals list")
-	}
-	end := strings.Index(appJS[start:], "];")
-	if end < 0 {
-		t.Fatal("app.js placeholderGoals list is not closed")
-	}
-	if goals := strings.Count(appJS[start:start+end], "'") / 2; goals < 10 {
-		t.Errorf("app.js placeholderGoals has %d goals, want at least 10", goals)
 	}
 
 	// style.css: dark mode, focus outlines, table overflow, print styles.
@@ -941,11 +1030,10 @@ func TestStaticAssets(t *testing.T) {
 			t.Errorf("style.css unexpectedly contains %q", banned)
 		}
 	}
-	// style.css: the theme is always pitch black with a cyan accent, in both
-	// color-scheme variants.
+	// style.css: the theme is pitch black with a cyan accent.
 	for _, want := range []string{"--bg: #050607", "--accent: #22d3ee"} {
-		if strings.Count(styleCSS, want) < 2 {
-			t.Errorf("style.css must define %q in both :root and the dark media query", want)
+		if strings.Count(styleCSS, want) < 1 {
+			t.Errorf("style.css must define %q", want)
 		}
 	}
 

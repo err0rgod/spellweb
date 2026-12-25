@@ -295,6 +295,7 @@
           if (data.note) {
             out.appendChild(el('p', 'note', data.note));
           }
+          out.appendChild(el('p', 'hint', 'Flags checked against the spellbook. Review before running.'));
         })
         .catch(function (err) {
           out.textContent = '';
@@ -319,90 +320,6 @@
       } else {
         form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
       }
-    });
-  });
-
-  // Cycle the ask input placeholder with a typing and backspacing effect.
-  // The animation pauses while the field is focused or has content, and is
-  // disabled for users who prefer reduced motion.
-  var placeholderGoals = [
-    'undo last commit',
-    'purge cloudflare cache',
-    'create a github issue and open a pull request',
-    'restart a docker container',
-    'copy a file to s3',
-    'list running ec2 instances',
-    'roll back a kubernetes deployment',
-    'create a git branch and push it',
-    'attach an elastic ip to an ec2 instance',
-    'list terraform workspaces',
-    'view recent github workflow runs',
-    'delete a local docker image'
-  ];
-  var preferReducedMotion = false;
-  try {
-    preferReducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  } catch (err) {
-    preferReducedMotion = false;
-  }
-  document.querySelectorAll('input[data-suggest]').forEach(function (input) {
-    if (preferReducedMotion) {
-      input.placeholder = placeholderGoals[0];
-      return;
-    }
-    var goalIndex = 0;
-    var charIndex = 0;
-    var deleting = false;
-    var timer = null;
-
-    function idle() { return document.activeElement !== input && input.value === ''; }
-    function schedule(delay) {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(tick, delay);
-    }
-    function stop() {
-      if (timer) { clearTimeout(timer); timer = null; }
-      input.placeholder = placeholderGoals[goalIndex];
-    }
-    function tick() {
-      timer = null;
-      if (!idle() || document.hidden) { schedule(350); return; }
-      var goal = placeholderGoals[goalIndex];
-      if (!deleting) {
-        charIndex++;
-        input.placeholder = goal.slice(0, charIndex);
-        if (charIndex >= goal.length) {
-          deleting = true;
-          schedule(1600);
-          return;
-        }
-        schedule(45 + Math.floor(Math.random() * 50));
-      } else {
-        charIndex--;
-        input.placeholder = goal.slice(0, Math.max(0, charIndex));
-        if (charIndex <= 0) {
-          deleting = false;
-          charIndex = 0;
-          goalIndex = (goalIndex + 1) % placeholderGoals.length;
-          schedule(350);
-          return;
-        }
-        schedule(24 + Math.floor(Math.random() * 20));
-      }
-    }
-
-    input.placeholder = '';
-    schedule(550);
-    input.addEventListener('focus', stop);
-    input.addEventListener('blur', function () {
-      if (input.value !== '') return;
-      charIndex = 0;
-      deleting = false;
-      input.placeholder = '';
-      schedule(500);
-    });
-    document.addEventListener('visibilitychange', function () {
-      if (!document.hidden && idle() && !timer) schedule(250);
     });
   });
 
@@ -574,12 +491,15 @@
     var panels = Array.prototype.slice.call(stage.querySelectorAll('[data-demo-panel]'));
     if (tabs.length === 0 || panels.length === 0) return;
 
-    function activate(key) {
+    function activate(key, scroll) {
       tabs.forEach(function (tab) {
         var on = tab.getAttribute('data-demo-tab') === key;
         tab.classList.toggle('active', on);
         tab.setAttribute('aria-selected', on ? 'true' : 'false');
         tab.setAttribute('tabindex', on ? '0' : '-1');
+        if (on && scroll && typeof tab.scrollIntoView === 'function') {
+          tab.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+        }
       });
       panels.forEach(function (panel) {
         var show = panel.getAttribute('data-demo-panel') === key;
@@ -595,7 +515,7 @@
 
     tabs.forEach(function (tab, idx) {
       tab.addEventListener('click', function () {
-        activate(tab.getAttribute('data-demo-tab'));
+        activate(tab.getAttribute('data-demo-tab'), true);
       });
       tab.addEventListener('keydown', function (ev) {
         var next = -1;
@@ -606,11 +526,11 @@
         if (next < 0) return;
         ev.preventDefault();
         tabs[next].focus();
-        activate(tabs[next].getAttribute('data-demo-tab'));
+        activate(tabs[next].getAttribute('data-demo-tab'), true);
       });
     });
 
-    activate(tabs[0].getAttribute('data-demo-tab'));
+    activate(tabs[0].getAttribute('data-demo-tab'), false);
   });
 
   // Press '/' outside form fields to focus the primary ask/search input.

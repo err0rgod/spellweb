@@ -19,37 +19,45 @@
       <h2>One-line install</h2>
       <p>Linux and macOS:</p>
       <div class="cmd-row">
-        <code id="install-unix">curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh</code>
+        <div class="code-box"><code id="install-unix">curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh</code></div>
         <button type="button" class="copy-button" data-copy-target="#install-unix" hidden>Copy</button>
       </div>
       <p>Windows PowerShell:</p>
       <div class="cmd-row">
-        <code id="install-win">irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex</code>
+        <div class="code-box"><code id="install-win">irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex</code></div>
         <button type="button" class="copy-button" data-copy-target="#install-win" hidden>Copy</button>
       </div>
-      <p>The same commands are in the upstream <a href="https://github.com/err0rgod/spell/blob/master/README.md" rel="noopener noreferrer">README</a>. Release archives are listed on the <a href="https://github.com/err0rgod/spell/releases/latest" rel="noopener noreferrer">latest release</a>.</p>
+      <p>Release archives are on the <a href="https://github.com/err0rgod/spell/releases/latest" rel="noopener noreferrer">latest release</a> page.</p>
     </section>
 
     <section class="doc-section" id="verify">
       <h2>Check the install</h2>
-      <p>After install, restart the shell or open a new terminal and run <code>spell --version</code>.</p>
+      <p>Open a new terminal and run <code>spell --version</code>.</p>
     </section>
 
     <section class="doc-section" id="installer">
       <h2>What the installer does</h2>
-      <p>The installer verifies checksums, installs the binary, adds it to PATH, sets up completion for detected shells, and installs the PowerShell 7 predictive suggestions module when pwsh is available.</p>
+      <p>Verifies checksums, installs the binary, adds it to PATH, sets up completion for detected shells, and installs the PowerShell 7 predictive suggestions module when pwsh is available.</p>
     </section>
 
     <section class="doc-section" id="options">
       <h2>Options</h2>
-      <p>Flags and environment variables from the install.sh header:</p>
+      <h3>Linux and macOS (install.sh)</h3>
       <ul>
         <li><code>--version</code> or <code>SPELL_VERSION</code>: release tag, default latest.</li>
-        <li><code>--dir</code> or <code>SPELL_INSTALL_DIR</code>: install directory. The default is <code>/usr/local/bin</code> when that directory is writable, otherwise <code>$HOME/.local/bin</code>.</li>
-        <li><code>SPELL_NO_MODIFY_PATH</code> skips PATH and shell rc updates.</li>
-        <li><code>SPELL_NO_COMPLETION</code> skips all shell completion, including the PowerShell predictor.</li>
-        <li><code>SPELL_NO_PREDICTOR</code> skips only the SpellPredictor module.</li>
-        <li><code>SPELL_NO_ZSH_AUTOCOMPLETE</code> skips the optional zsh-autocomplete plugin.</li>
+        <li><code>--dir</code> or <code>SPELL_INSTALL_DIR</code>: install directory, default <code>/usr/local/bin</code> when writable, otherwise <code>$HOME/.local/bin</code>.</li>
+        <li><code>SPELL_NO_MODIFY_PATH</code>: skip PATH and shell rc updates.</li>
+        <li><code>SPELL_NO_COMPLETION</code>: skip all shell completion, including the PowerShell predictor.</li>
+        <li><code>SPELL_NO_PREDICTOR</code>: skip only the SpellPredictor module.</li>
+        <li><code>SPELL_NO_ZSH_AUTOCOMPLETE</code>: skip the optional zsh-autocomplete plugin.</li>
+      </ul>
+      <h3>Windows PowerShell (install.ps1)</h3>
+      <ul>
+        <li><code>-Version</code> or <code>SPELL_VERSION</code>: release tag, default latest.</li>
+        <li><code>-Dir</code> or <code>SPELL_INSTALL_DIR</code>: install directory, default <code>%LOCALAPPDATA%\Programs\spell</code>.</li>
+        <li><code>-NoPath</code> or <code>SPELL_NO_MODIFY_PATH</code>: skip user PATH updates.</li>
+        <li><code>-NoCompletion</code> or <code>SPELL_NO_COMPLETION</code>: skip PowerShell completion and predictor setup.</li>
+        <li><code>-NoPredictor</code> or <code>SPELL_NO_PREDICTOR</code>: skip only the SpellPredictor module.</li>
       </ul>
     </section>
 
@@ -66,19 +74,19 @@
           </thead>
           <tbody>
             <tr>
-              <td>Linux</td>
-              <td>amd64 and arm64</td>
-              <td><code>spell_&lt;tag&gt;_linux_&lt;arch&gt;.tar.gz</code></td>
+              <td data-label="Platform">Linux</td>
+              <td data-label="Architectures">amd64 and arm64</td>
+              <td data-label="Archive"><code>spell_&lt;tag&gt;_linux_&lt;arch&gt;.tar.gz</code></td>
             </tr>
             <tr>
-              <td>macOS</td>
-              <td>amd64 (Intel) and arm64 (Apple Silicon)</td>
-              <td><code>spell_&lt;tag&gt;_darwin_&lt;arch&gt;.tar.gz</code></td>
+              <td data-label="Platform">macOS</td>
+              <td data-label="Architectures">amd64 (Intel) and arm64 (Apple Silicon)</td>
+              <td data-label="Archive"><code>spell_&lt;tag&gt;_darwin_&lt;arch&gt;.tar.gz</code></td>
             </tr>
             <tr>
-              <td>Windows</td>
-              <td>amd64 and arm64</td>
-              <td><code>spell_&lt;tag&gt;_windows_&lt;arch&gt;.zip</code></td>
+              <td data-label="Platform">Windows</td>
+              <td data-label="Architectures">amd64 and arm64</td>
+              <td data-label="Archive"><code>spell_&lt;tag&gt;_windows_&lt;arch&gt;.zip</code></td>
             </tr>
           </tbody>
         </table>
@@ -87,10 +95,10 @@
 
     <section class="doc-section" id="completion">
       <h2>Shell completion</h2>
-      <p>The installer sets up completion for detected shells. To install it by hand:</p>
+      <p>To configure completion by hand:</p>
       <p>bash:</p>
       <pre><code>eval "$(spell completion bash)"</code></pre>
-      <p>zsh. Add this to <code>~/.zshrc</code> after compinit:</p>
+      <p>zsh (in <code>~/.zshrc</code> after compinit):</p>
       <pre><code>eval "$(spell completion zsh)"</code></pre>
       <p>fish:</p>
       <pre><code>spell completion fish &gt; ~/.config/fish/completions/spell.fish</code></pre>
@@ -100,7 +108,7 @@
 
     <section class="doc-section" id="source">
       <h2>Build from source</h2>
-      <p>Building from source requires Go 1.26 or newer. <code>CGO_ENABLED=0</code> works because the SQLite driver is pure Go.</p>
+      <p>Requires Go 1.26 or newer. <code>CGO_ENABLED=0</code> works because the SQLite driver is pure Go.</p>
       <pre><code>git clone https://github.com/err0rgod/spell.git
 cd spell
 go build ./cmd/spell</code></pre>

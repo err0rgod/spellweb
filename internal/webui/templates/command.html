@@ -10,21 +10,20 @@
   <p class="lede">{{$e.Summary}}</p>
   <div class="tool-meta">
     <span class="badge badge-tool"><a href="/tools/{{$d.Tool.ID}}">{{$d.ToolName}}</a></span>
-    <span class="badge">entry {{$e.ID}}</span>
     {{if risk $e.RiskHints}}<span class="badge badge-danger">destructive</span>{{end}}
-    {{if $e.Synopsis}}<span class="command-synopsis">synopsis: <code>{{$e.Synopsis}}</code></span>{{end}}
   </div>
+  {{if $e.Synopsis}}<p class="command-synopsis"><code>{{$e.Synopsis}}</code></p>{{end}}
 </section>
 
 <div class="anatomy">
   <section class="anatomy-block">
-    <h2>Command anatomy</h2>
+    <h2>Anatomy</h2>
     <p class="anatomy-command"><span class="tok tok-tool">{{$d.ToolName}}</span>{{range $e.Path}} <span class="tok tok-sub">{{.}}</span>{{end}}</p>
     <dl class="anatomy-legend">
-      <dt><span class="tok tok-tool">tool</span></dt><dd>The binary to run: <code>{{$d.ToolName}}</code>{{if $d.Tool.Aliases}} (aliases: {{join $d.Tool.Aliases ", "}}){{end}}</dd>
-      {{if $e.Path}}<dt><span class="tok tok-sub">command path</span></dt><dd>{{join $e.Path " "}} selects the operation inside {{$d.ToolName}}</dd>{{end}}
-      {{if $e.Flags}}<dt><span class="tok tok-flag">flags</span></dt><dd>{{$d.FlagCount}} options below change how it behaves</dd>{{end}}
-      {{if $e.Args}}<dt><span class="tok tok-arg">arguments</span></dt><dd>{{$d.ArgCount}} positional values below tell it what to act on</dd>{{end}}
+      <dt><span class="tok tok-tool">tool</span></dt><dd><code>{{$d.ToolName}}</code>{{if $d.Tool.Aliases}} (aliases: {{join $d.Tool.Aliases ", "}}){{end}}</dd>
+      {{if $e.Path}}<dt><span class="tok tok-sub">command</span></dt><dd>{{join $e.Path " "}}</dd>{{end}}
+      {{if $e.Flags}}<dt><span class="tok tok-flag">{{if eq $d.FlagCount 1}}flag{{else}}flags{{end}}</span></dt><dd>{{$d.FlagCount}} {{if eq $d.FlagCount 1}}flag{{else}}flags{{end}}</dd>{{end}}
+      {{if $e.Args}}<dt><span class="tok tok-arg">{{if eq $d.ArgCount 1}}arg{{else}}args{{end}}</span></dt><dd>{{$d.ArgCount}} {{if eq $d.ArgCount 1}}argument{{else}}arguments{{end}}</dd>{{end}}
     </dl>
     {{if $e.Usage}}
     <h3>Usage</h3>
@@ -49,10 +48,10 @@
       <tbody>
         {{range $e.Args}}
         <tr>
-          <td><code>{{.Name}}{{if .Variadic}}...{{end}}</code></td>
-          <td>{{if .Type}}{{.Type}}{{else}}<span class="muted">value</span>{{end}}</td>
-          <td>{{if .Required}}yes{{else}}<span class="muted">no</span>{{end}}</td>
-          <td>{{.Description}}{{if .Default}} <span class="muted">(default: {{.Default}})</span>{{end}}</td>
+          <td data-label="Name"><code>{{.Name}}{{if .Variadic}}...{{end}}</code></td>
+          <td data-label="Type">{{if .Type}}{{.Type}}{{else}}<span class="muted">value</span>{{end}}</td>
+          <td data-label="Required">{{if .Required}}yes{{else}}<span class="muted">no</span>{{end}}</td>
+          <td data-label="Description">{{.Description}}{{if .Default}} <span class="muted">(default: {{.Default}})</span>{{end}}</td>
         </tr>
         {{end}}
       </tbody>
@@ -71,10 +70,10 @@
       <tbody>
         {{range $e.Flags}}
         <tr data-filter-row id="flag-{{.Name}}">
-          <td><a class="flag-anchor" href="#flag-{{.Name}}" aria-label="Permalink to flag {{flagToken .}}">#</a> <code>{{flagToken .}}</code>{{if .Global}} <span class="badge">global</span>{{end}}{{if .Required}} <span class="badge badge-danger">required</span>{{end}}</td>
-          <td>{{if .Short}}<code>-{{.Short}}</code>{{else}}<span class="muted">-</span>{{end}}</td>
-          <td>{{if .Type}}{{.Type}}{{else}}<span class="muted">bool</span>{{end}}{{if .Repeatable}} <span class="muted">(repeatable)</span>{{end}}</td>
-          <td>{{.Description}}{{if .Default}} <span class="muted">(default: {{.Default}})</span>{{end}}</td>
+          <td data-label="Flag"><a class="flag-anchor" href="#flag-{{.Name}}" aria-label="Permalink to flag {{flagToken .}}">#</a> <code>{{flagToken .}}</code>{{if .Global}} <span class="badge">global</span>{{end}}{{if .Required}} <span class="badge badge-danger">required</span>{{end}}</td>
+          <td data-label="Short">{{if .Short}}<code>-{{.Short}}</code>{{else}}<span class="muted">-</span>{{end}}</td>
+          <td data-label="Type">{{if .Type}}{{.Type}}{{else}}<span class="muted">bool</span>{{end}}{{if .Repeatable}} <span class="muted">(repeatable)</span>{{end}}</td>
+          <td data-label="Description">{{.Description}}{{if .Default}} <span class="muted">(default: {{.Default}})</span>{{end}}</td>
         </tr>
         {{end}}
       </tbody>
@@ -109,7 +108,7 @@
   {{if $e.SourceRef}}
   <section class="anatomy-block">
     <h2>Source</h2>
-    <p class="source-ref">{{$e.SourceRef}}{{if $d.Tool.SourceRef}} from {{$d.Tool.SourceRef}}{{end}}{{if $d.Tool.Version}} ({{$d.Tool.Version}}){{end}}</p>
+    <p class="source-ref">{{$e.SourceRef}}{{if $d.Tool.SourceRef}} from {{$d.Tool.SourceRef}}{{end}}{{if $d.Tool.Version}} ({{$d.Tool.Version}}){{end}} <span class="muted">entry {{$e.ID}}</span></p>
   </section>
   {{end}}
 </div>

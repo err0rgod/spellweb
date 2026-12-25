@@ -22,7 +22,7 @@ ARG SPELL_VERSION=v1.0.2
 # ---------------------------------------------------------------------------
 # spell CLI release binary (verified against the release SHA256SUMS.txt)
 # ---------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM alpine:3.21 AS spell
+FROM --platform=$BUILDPLATFORM alpine:3.25 AS spell
 
 ARG SPELL_VERSION
 ARG TARGETARCH
@@ -89,7 +89,7 @@ RUN set -eu; \
 # ---------------------------------------------------------------------------
 # Runtime
 # ---------------------------------------------------------------------------
-FROM alpine:3.21 AS runtime
+FROM alpine:3.25 AS runtime
 
 ARG SPELL_VERSION
 

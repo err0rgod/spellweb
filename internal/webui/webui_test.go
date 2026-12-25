@@ -327,20 +327,21 @@ func TestHomeTemplate(t *testing.T) {
 	tmpl := parseTemplates(t)
 	page := execTemplate(t, tmpl, "home.html", safeSearchPage())
 
-	assertContains(t, page, "<h1>What do you want to do?</h1>")
+	assertContains(t, page, "<h1>Ask for a command. Get a grounded one.</h1>")
 	assertContains(t, page, `data-cast-form`)
 	assertContains(t, page, `data-cast-result`)
 	assertContains(t, page, `aria-live="polite"`)
 	assertContains(t, page, `value="undo last commit"`)
-	assertContains(t, page, `aria-label="What do you want to do?"`)
+	assertContains(t, page, `aria-label="Ask for a command"`)
 	// Server-rendered fallback search results for the query.
 	assertContains(t, page, `data-results`)
 	assertContains(t, page, "Matching commands")
 	assertContains(t, page, `href="/command/git:commit"`)
 	assertContains(t, page, `git commit`)
 	assertContains(t, page, "Record changes")
-	// Minimal install section with both one-liners and copy buttons.
+	// Quick install strip with both one-liners, platform tabs, and copy buttons.
 	assertContains(t, page, "Install the CLI")
+	assertContains(t, page, `data-os-switcher`)
 	assertContains(t, page, "curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh")
 	assertContains(t, page, "irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex")
 	assertContains(t, page, `data-copy-target="#install-unix"`)
@@ -349,20 +350,21 @@ func TestHomeTemplate(t *testing.T) {
 	assertContains(t, page, `href="/docs"`)
 	assertContains(t, page, "Full install guide")
 	assertContains(t, page, "Read the docs")
-	// Home page demo media, prompt chips, and product sections.
-	assertContains(t, page, `class="prompt-chips"`)
+	// Tabbed terminal demo stage, prompt examples, and reliable architecture sections.
+	assertContains(t, page, `class="prompt-examples"`)
 	assertContains(t, page, `data-example-fill="undo last commit"`)
 	assertContains(t, page, `id="demos"`)
+	assertContains(t, page, `data-demo-stage`)
 	assertContains(t, page, `<video controls preload="none" playsinline poster="/static/demos/demo-cast-poster.png"`)
 	assertContains(t, page, `<source src="/static/demos/demo-cast.mp4" type="video/mp4">`)
 	assertContains(t, page, `/static/demos/demo-anatomy.mp4`)
 	assertContains(t, page, `/static/demos/demo-docker-search.mp4`)
 	assertContains(t, page, `/static/demos/demo-github-cast.mp4`)
-	for _, gif := range []string{"demo-cast.gif", "demo-search.gif", "demo-completion.gif", "demo-zsh.gif"} {
+	for _, gif := range []string{"demo-search.gif", "demo-completion.gif", "demo-zsh.gif"} {
 		assertContains(t, page, `/static/demos/`+gif)
 	}
-	assertContains(t, page, "Built to be trusted")
-	assertContains(t, page, "Works with the tools you already use")
+	assertContains(t, page, "Why it stays reliable")
+	assertContains(t, page, "19 tool packs")
 	// Layout chrome: minimal header and quiet footer.
 	assertContains(t, page, `<header class="site-header">`)
 	assertContains(t, page, `<footer class="site-footer">`)
@@ -372,6 +374,8 @@ func TestHomeTemplate(t *testing.T) {
 	assertNotContains(t, page, "tool-card")
 	assertNotContains(t, page, "Examples:")
 	assertNotContains(t, page, "commands and")
+	assertNotContains(t, page, "Built to be trusted")
+	assertNotContains(t, page, "Works with the tools you already use")
 }
 
 func TestHomeTemplateCastDisabled(t *testing.T) {
@@ -610,7 +614,7 @@ func TestToolTemplateWithFilterAndPages(t *testing.T) {
 	tmpl := parseTemplates(t)
 	page := execTemplate(t, tmpl, "tool.html", sampleToolPage())
 
-	assertContains(t, page, "<h1>git <span class=\"muted\">git</span></h1>")
+	assertContains(t, page, "<h1>git</h1>")
 	assertContains(t, page, "12 commands")
 	assertContains(t, page, "7 matching")
 	assertContains(t, page, `class="active"`)
@@ -929,6 +933,12 @@ func TestStaticAssets(t *testing.T) {
 	for _, want := range []string{"prefers-color-scheme: dark", ":focus-visible", "overflow-x: auto", "@media print", "prefers-reduced-motion"} {
 		if !strings.Contains(styleCSS, want) {
 			t.Errorf("style.css missing %q", want)
+		}
+	}
+	// Ensure no background glow, grid gradients, or glass blur remain in CSS.
+	for _, banned := range []string{"radial-gradient", "linear-gradient", "backdrop-filter"} {
+		if strings.Contains(styleCSS, banned) {
+			t.Errorf("style.css unexpectedly contains %q", banned)
 		}
 	}
 	// style.css: the theme is always pitch black with a cyan accent, in both

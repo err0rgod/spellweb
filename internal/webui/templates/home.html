@@ -1,33 +1,82 @@
 {{define "home.html"}}{{template "head" .}}
 {{$d := .Data}}
 <section class="hero">
-  <p class="eyebrow">Grounded terminal command companion</p>
-  <h1>What do you want to do?</h1>
-  <p class="lede">Ask in plain language. Spell finds the exact command, validates every flag against the spellbook, and can run it after you confirm.</p>
-  <form class="ask-form" action="/" method="get" role="search"{{if $d.CastEnabled}} data-cast-form{{else}} data-search-form{{end}}>
-    <input type="search" name="q" value="{{.Query}}" placeholder="undo last commit" aria-label="What do you want to do?" autocomplete="off" spellcheck="false" data-suggest>
-    <button type="submit">Ask</button>
-    <ul class="suggest-list" data-suggest-list hidden></ul>
-  </form>
-  <div class="prompt-chips" aria-label="Try an example">
-    <span class="prompt-label">Try</span>
-    <a class="prompt-chip" href="/?q=undo+last+commit" data-example-fill="undo last commit">undo last commit</a>
-    <a class="prompt-chip" href="/?q=purge+cloudflare+cache" data-example-fill="purge cloudflare cache">purge cloudflare cache</a>
-    <a class="prompt-chip" href="/?q=restart+a+docker+container" data-example-fill="restart a docker container">restart a docker container</a>
-    <a class="prompt-chip" href="/?q=copy+a+file+to+s3" data-example-fill="copy a file to s3">copy a file to s3</a>
-    <a class="prompt-chip" href="/?q=list+running+ec2+instances" data-example-fill="list running ec2 instances">list running ec2 instances</a>
-    <a class="prompt-chip" href="/?q=create+a+github+issue+and+open+a+pull+request" data-example-fill="create a github issue and open a pull request">create a github issue and open a pull request</a>
+  <div class="hero-grid">
+    <div class="hero-main">
+      <p class="hero-meta">19 tool packs<span class="meta-sep">/</span>11,997 commands<span class="meta-sep">/</span><a href="https://github.com/err0rgod/spell" rel="noopener noreferrer">MIT on GitHub</a></p>
+      <h1>Ask for a command. Get a grounded one.</h1>
+      <p class="lede">Plain-language lookup and cast backed by a generated SQLite spellbook. Every flag is checked against real CLI help before you see it.</p>
+
+      <form class="ask-form" action="/" method="get" role="search"{{if $d.CastEnabled}} data-cast-form{{else}} data-search-form{{end}}>
+        <span class="ask-prompt" aria-hidden="true">$</span>
+        <input type="search" name="q" value="{{.Query}}" placeholder="undo last commit" aria-label="Ask for a command" autocomplete="off" spellcheck="false" data-suggest>
+        <button type="submit">Ask</button>
+        <ul class="suggest-list" data-suggest-list hidden></ul>
+      </form>
+
+      <div class="prompt-examples" aria-label="Example prompts">
+        <span class="prompt-label">Try</span>
+        <a class="prompt-link" href="/?q=undo+last+commit" data-example-fill="undo last commit">undo last commit</a>
+        <a class="prompt-link" href="/?q=purge+cloudflare+cache" data-example-fill="purge cloudflare cache">purge cloudflare cache</a>
+        <a class="prompt-link" href="/?q=restart+a+docker+container" data-example-fill="restart a docker container">restart a docker container</a>
+        <a class="prompt-link" href="/?q=create+a+github+issue+and+open+a+pull+request" data-example-fill="create a github issue and open a pull request">github issue + pull request</a>
+      </div>
+
+      {{if $d.CastEnabled}}
+      <div class="answer" data-cast-result hidden aria-live="polite"></div>
+      <p class="hint">Cast output is validated against the spellbook. Review every command before running it.</p>
+      <noscript><p class="hint">Asking requires JavaScript. Without it, submitting runs a deterministic search.</p></noscript>
+      {{end}}
+
+      <div class="quick-install" data-os-switcher>
+        <div class="quick-install-head">
+          <span class="quick-install-label">Install the CLI</span>
+          <div class="os-tabs" role="tablist" aria-label="Installer platform">
+            <button type="button" class="os-tab active" role="tab" aria-selected="true" aria-controls="qi-unix" data-os-tab="unix">macOS / Linux</button>
+            <button type="button" class="os-tab" role="tab" aria-selected="false" aria-controls="qi-win" data-os-tab="win">Windows</button>
+          </div>
+        </div>
+        <div class="install-row" id="qi-unix" data-os-panel="unix">
+          <code id="install-unix">curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh</code>
+          <button type="button" class="copy-button" data-copy-target="#install-unix" hidden>Copy</button>
+        </div>
+        <div class="install-row" id="qi-win" data-os-panel="win" hidden>
+          <code id="install-win">irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex</code>
+          <button type="button" class="copy-button" data-copy-target="#install-win" hidden>Copy</button>
+        </div>
+        <p class="quick-install-note">Verifies checksums and installs shell completion. <a href="/install">Full install guide</a><span class="meta-sep">/</span><a href="/docs">Read the docs</a></p>
+      </div>
+    </div>
+
+    <aside class="hero-aside" aria-label="Technical specifications">
+      <dl class="spec-list">
+        <div class="spec-row">
+          <dt>Spellbook</dt>
+          <dd>SQLite FTS5 packs, 11,997 entries</dd>
+        </div>
+        <div class="spec-row">
+          <dt>Lookup</dt>
+          <dd>Offline, deterministic ranking</dd>
+        </div>
+        <div class="spec-row">
+          <dt>Cast</dt>
+          <dd>Flag-validated, hosted by default</dd>
+        </div>
+        <div class="spec-row">
+          <dt>Execution</dt>
+          <dd>argv only, typed destructive guard</dd>
+        </div>
+        <div class="spec-row">
+          <dt>Shells</dt>
+          <dd>bash, zsh, fish, PowerShell 7.2+</dd>
+        </div>
+        <div class="spec-row">
+          <dt>Binary</dt>
+          <dd>Single static Go binary, MIT</dd>
+        </div>
+      </dl>
+    </aside>
   </div>
-  {{if $d.CastEnabled}}
-  <div class="answer" data-cast-result hidden aria-live="polite"></div>
-  <p class="hint">Answers are validated against the spellbook. Review every command before running it.</p>
-  <noscript><p class="hint">Asking needs JavaScript. Without it, this box runs a plain search.</p></noscript>
-  {{end}}
-  <ul class="hero-points">
-    <li>Offline-first lookup</li>
-    <li>Grounded cast steps</li>
-    <li>zsh, bash, fish, and PowerShell completion</li>
-  </ul>
 </section>
 
 {{if or $d.Queried (not $d.CastEnabled)}}
@@ -48,122 +97,186 @@
 </section>
 {{end}}
 
-<section class="demos" id="demos" aria-labelledby="demos-title">
+<section class="home-section" id="demos" aria-labelledby="demos-title" data-demo-stage>
   <div class="section-head">
-    <h2 id="demos-title">See it in action</h2>
-    <a class="section-link" href="https://github.com/err0rgod/spell#demo" rel="noopener noreferrer">More demos on GitHub</a>
+    <div>
+      <p class="section-kicker">Recordings</p>
+      <h2 id="demos-title">Real terminal output</h2>
+    </div>
+    <a class="section-link" href="https://github.com/err0rgod/spell#demo" rel="noopener noreferrer">All recordings on GitHub</a>
   </div>
-  <p class="lede">Real recordings from the terminal: cast a goal, inspect a command, search offline, and complete shell lines as you type.</p>
 
-  <figure class="demo-featured">
-    <video controls preload="none" playsinline poster="/static/demos/demo-cast-poster.png" width="1280" height="720" aria-label="Terminal demo of spell cast creating three validated AWS CLI steps with typing sound">
-      <source src="/static/demos/demo-cast.mp4" type="video/mp4">
-      <a href="/static/demos/demo-cast.mp4">Download the cast demo video</a>
-    </video>
-    <figcaption><strong>Grounded cast with sound.</strong> <code>spell cast "create an ec2 instance and attach an elastic ip"</code> returns three validated AWS CLI steps. <span class="demo-meta">12s | 1280x720 | H.264 with AAC audio</span></figcaption>
+  <div class="demo-tabs" role="tablist" aria-label="Terminal recordings">
+    <button type="button" class="demo-tab active" role="tab" id="tab-cast" aria-selected="true" aria-controls="panel-cast" data-demo-tab="cast">Cast (sound)</button>
+    <button type="button" class="demo-tab" role="tab" id="tab-anatomy" aria-selected="false" aria-controls="panel-anatomy" data-demo-tab="anatomy" tabindex="-1">Anatomy</button>
+    <button type="button" class="demo-tab" role="tab" id="tab-search" aria-selected="false" aria-controls="panel-search" data-demo-tab="search" tabindex="-1">Offline search</button>
+    <button type="button" class="demo-tab" role="tab" id="tab-gh" aria-selected="false" aria-controls="panel-gh" data-demo-tab="gh" tabindex="-1">Multi-step</button>
+    <button type="button" class="demo-tab" role="tab" id="tab-cf" aria-selected="false" aria-controls="panel-cf" data-demo-tab="cf" tabindex="-1">Cloudflare</button>
+    <button type="button" class="demo-tab" role="tab" id="tab-ps" aria-selected="false" aria-controls="panel-ps" data-demo-tab="ps" tabindex="-1">PowerShell</button>
+    <button type="button" class="demo-tab" role="tab" id="tab-zsh" aria-selected="false" aria-controls="panel-zsh" data-demo-tab="zsh" tabindex="-1">zsh</button>
+  </div>
+
+  <figure class="demo-panel" id="panel-cast" role="tabpanel" aria-labelledby="tab-cast" data-demo-panel="cast">
+    <div class="demo-frame">
+      <video controls preload="none" playsinline poster="/static/demos/demo-cast-poster.png" width="1280" height="720" aria-label="Terminal demo of spell cast creating three validated AWS CLI steps with typing sound">
+        <source src="/static/demos/demo-cast.mp4" type="video/mp4">
+        <a href="/static/demos/demo-cast.mp4">Download the AWS cast demo video</a>
+      </video>
+    </div>
+    <figcaption class="demo-caption">
+      <span><strong>AWS EC2 cast.</strong> <code>spell cast "create a ec2 instance and attach a elastic ip"</code></span>
+      <span class="demo-meta">12s MP4 with sound</span>
+    </figcaption>
   </figure>
 
-  <div class="demo-grid demo-grid-three">
-    <figure class="demo-card">
+  <figure class="demo-panel" id="panel-anatomy" role="tabpanel" aria-labelledby="tab-anatomy" data-demo-panel="anatomy" hidden>
+    <div class="demo-frame">
       <video controls preload="none" playsinline poster="/static/demos/demo-anatomy-poster.png" width="1280" height="720" aria-label="Terminal demo of spell gh pr create showing validated flags and an example">
         <source src="/static/demos/demo-anatomy.mp4" type="video/mp4">
         <a href="/static/demos/demo-anatomy.mp4">Download the command anatomy demo</a>
       </video>
-      <figcaption><strong>Command anatomy.</strong> <code>spell gh pr create</code> lists flags and examples straight from the spellbook.</figcaption>
-    </figure>
-    <figure class="demo-card">
+    </div>
+    <figcaption class="demo-caption">
+      <span><strong>Command anatomy.</strong> <code>spell gh pr create</code> lists flags and examples from the spellbook.</span>
+      <span class="demo-meta">MP4</span>
+    </figcaption>
+  </figure>
+
+  <figure class="demo-panel" id="panel-search" role="tabpanel" aria-labelledby="tab-search" data-demo-panel="search" hidden>
+    <div class="demo-frame">
       <video controls preload="none" playsinline poster="/static/demos/demo-docker-search-poster.png" width="1280" height="720" aria-label="Terminal demo of offline search for restarting a Docker container">
         <source src="/static/demos/demo-docker-search.mp4" type="video/mp4">
         <a href="/static/demos/demo-docker-search.mp4">Download the offline search demo</a>
       </video>
-      <figcaption><strong>Offline search.</strong> <code>spell "restart a docker container" -n 4</code> ranks Docker commands with no network call.</figcaption>
-    </figure>
-    <figure class="demo-card">
+    </div>
+    <figcaption class="demo-caption">
+      <span><strong>Offline search.</strong> <code>spell "restart a docker container" -n 4</code> ranks locally with no network call.</span>
+      <span class="demo-meta">MP4</span>
+    </figcaption>
+  </figure>
+
+  <figure class="demo-panel" id="panel-gh" role="tabpanel" aria-labelledby="tab-gh" data-demo-panel="gh" hidden>
+    <div class="demo-frame">
       <video controls preload="none" playsinline poster="/static/demos/demo-github-cast-poster.png" width="1280" height="720" aria-label="Terminal demo of spell cast planning a GitHub issue and pull request with gh commands">
         <source src="/static/demos/demo-github-cast.mp4" type="video/mp4">
         <a href="/static/demos/demo-github-cast.mp4">Download the GitHub cast demo</a>
       </video>
-      <figcaption><strong>Multi-step cast.</strong> <code>spell cast "create a github issue and open a pull request"</code> plans <code>gh issue create</code> and <code>gh pr create</code>.</figcaption>
-    </figure>
-  </div>
+    </div>
+    <figcaption class="demo-caption">
+      <span><strong>Multi-step cast.</strong> <code>spell cast "create a github issue and open a pull request"</code></span>
+      <span class="demo-meta">MP4</span>
+    </figcaption>
+  </figure>
 
-  <div class="demo-grid">
-    <figure class="demo-card">
-      <img src="/static/demos/demo-cast.gif" width="888" height="544" loading="lazy" decoding="async" alt="Terminal demo: spell cast create a github issue and open a pull request returns gh issue create and gh pr create">
-      <figcaption><strong>Grounded cast.</strong> A multi-step goal becomes validated GitHub CLI commands from the hosted server.</figcaption>
-    </figure>
-    <figure class="demo-card">
-      <img src="/static/demos/demo-search.gif" width="1104" height="424" loading="lazy" decoding="async" alt="Terminal demo: spell purge cloudflare cache lists ranked Cloudflare cache purge, purge-environment, and invalidate commands">
-      <figcaption><strong>Offline search.</strong> Ranked results across every installed tool, including deep Cloudflare command trees.</figcaption>
-    </figure>
-    <figure class="demo-card">
-      <img src="/static/demos/demo-completion.gif" width="888" height="544" loading="lazy" decoding="async" alt="PowerShell demo: typing spell gh pr cr suggests spell gh pr create, Tab accepts it, and the line completes to spell gh pr create --draft">
-      <figcaption><strong>PowerShell 7 predictions.</strong> Live dropdown suggestions accept the top match with Tab, then complete flags as you type.</figcaption>
-    </figure>
-    <figure class="demo-card">
+  <figure class="demo-panel" id="panel-cf" role="tabpanel" aria-labelledby="tab-cf" data-demo-panel="cf" hidden>
+    <div class="demo-frame">
+      <img src="/static/demos/demo-search.gif" width="1104" height="424" loading="lazy" decoding="async" alt="Terminal demo: spell purge cloudflare cache lists ranked Cloudflare cache commands">
+    </div>
+    <figcaption class="demo-caption">
+      <span><strong>Deep trees.</strong> <code>spell "purge cloudflare cache" -n 5</code> searches nested Cloudflare subcommands offline.</span>
+      <span class="demo-meta">GIF</span>
+    </figcaption>
+  </figure>
+
+  <figure class="demo-panel" id="panel-ps" role="tabpanel" aria-labelledby="tab-ps" data-demo-panel="ps" hidden>
+    <div class="demo-frame">
+      <img src="/static/demos/demo-completion.gif" width="888" height="544" loading="lazy" decoding="async" alt="PowerShell demo: typing spell gh pr cr suggests spell gh pr create, Tab accepts it, and completes to --draft">
+    </div>
+    <figcaption class="demo-caption">
+      <span><strong>PowerShell 7 predictions.</strong> SpellPredictor accepts the top match with Tab, then completes flags live.</span>
+      <span class="demo-meta">GIF</span>
+    </figcaption>
+  </figure>
+
+  <figure class="demo-panel" id="panel-zsh" role="tabpanel" aria-labelledby="tab-zsh" data-demo-panel="zsh" hidden>
+    <div class="demo-frame">
       <img src="/static/demos/demo-zsh.gif" width="888" height="544" loading="lazy" decoding="async" alt="Zsh demo: typing spell terraform pl suggests spell terraform plan and Tab completes the command line">
-      <figcaption><strong>zsh autocomplete.</strong> Full command lines appear live as you type; Tab accepts the highlighted suggestion.</figcaption>
-    </figure>
+    </div>
+    <figcaption class="demo-caption">
+      <span><strong>zsh autocomplete.</strong> Full command lines appear as you type with Tab completion.</span>
+      <span class="demo-meta">GIF</span>
+    </figcaption>
+  </figure>
+</section>
+
+<section class="home-section" aria-labelledby="how-title">
+  <div class="section-head">
+    <div>
+      <p class="section-kicker">Architecture</p>
+      <h2 id="how-title">Why it stays reliable</h2>
+    </div>
+  </div>
+  <div class="principles">
+    <article class="principle">
+      <p class="principle-num">01 / SPELLBOOK</p>
+      <h3>No invented flags</h3>
+      <p>Every command, flag, and example comes from generated per-tool SQLite packs indexed with FTS5. Search, lookup, and completion run completely offline.</p>
+    </article>
+    <article class="principle">
+      <p class="principle-num">02 / CAST</p>
+      <h3>Validated proposals</h3>
+      <p>Cast retrieves matching entries first, then checks every proposed tool, command path, and flag against the spellbook. Unfilled <code>&lt;placeholders&gt;</code> are blocked from running.</p>
+    </article>
+    <article class="principle">
+      <p class="principle-num">03 / GUARD</p>
+      <h3>Safe execution</h3>
+      <p>Commands run directly as <code>argv</code>, never through a shell. Destructive commands require typed confirmation; <code>--yes</code> never skips the guard without <code>--allow-destructive</code>.</p>
+    </article>
   </div>
 </section>
 
-<section class="features" aria-labelledby="features-title">
-  <h2 id="features-title">Built to be trusted</h2>
-  <div class="feature-grid">
-    <article class="feature-card">
-      <p class="feature-kicker">Spellbook</p>
-      <h3>One source of truth</h3>
-      <p>Every command, flag, and example comes from the generated SQLite spellbook. Nothing is invented.</p>
-    </article>
-    <article class="feature-card">
-      <p class="feature-kicker">Cast</p>
-      <h3>Grounded plans</h3>
-      <p>Describe a goal and get validated steps with explanations. The hosted server keeps provider keys off your machine.</p>
-    </article>
-    <article class="feature-card">
-      <p class="feature-kicker">Shell</p>
-      <h3>Native completion</h3>
-      <p>Tab completion for bash, zsh, and fish plus predictive IntelliSense for PowerShell 7 in one binary.</p>
-    </article>
-  </div>
-</section>
+<section class="home-section" aria-labelledby="packs-title">
+  <div class="split-grid">
+    <div>
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">Coverage</p>
+          <h2 id="packs-title">19 tool packs</h2>
+        </div>
+        <a class="section-link" href="/tools">Browse installed tools</a>
+      </div>
+      <ul class="pack-index">
+        <li><a href="/?q=aws">aws cli</a></li>
+        <li><a href="/?q=azure">azure cli</a></li>
+        <li><a href="/?q=gcloud">gcloud</a></li>
+        <li><a href="/?q=cloudflare">cloudflare</a></li>
+        <li><a href="/?q=docker">docker</a></li>
+        <li><a href="/?q=gh">gh</a></li>
+        <li><a href="/?q=git">git</a></li>
+        <li><a href="/?q=curl">curl</a></li>
+        <li><a href="/?q=kubectl">kubectl</a></li>
+        <li><a href="/?q=terraform">terraform</a></li>
+        <li><a href="/?q=helm">helm</a></li>
+        <li><a href="/?q=flyctl">flyctl</a></li>
+        <li><a href="/?q=railway">railway</a></li>
+        <li><a href="/?q=render">render</a></li>
+        <li><a href="/?q=vercel">vercel</a></li>
+        <li><a href="/?q=netlify">netlify</a></li>
+        <li><a href="/?q=supabase">supabase</a></li>
+        <li><a href="/?q=stripe">stripe</a></li>
+        <li><a href="/?q=rclone">rclone</a></li>
+      </ul>
+      <p class="note">Bootstrap packs are <code>git</code> and <code>curl</code>. Install more on demand with <code>spell add gh docker kubectl terraform</code>.</p>
+    </div>
 
-<section class="tool-strip" aria-labelledby="tools-title">
-  <h2 id="tools-title">Works with the tools you already use</h2>
-  <ul class="tool-list">
-    <li>aws cli</li>
-    <li>azure cli</li>
-    <li>gcloud</li>
-    <li>cloudflare</li>
-    <li>docker</li>
-    <li>gh</li>
-    <li>git</li>
-    <li>curl</li>
-    <li>kubectl</li>
-    <li>terraform</li>
-    <li>helm</li>
-    <li>flyctl</li>
-    <li>railway</li>
-    <li>render</li>
-    <li>vercel</li>
-    <li>netlify</li>
-    <li>supabase</li>
-    <li>stripe</li>
-    <li>rclone</li>
-  </ul>
-</section>
-
-<section class="install">
-  <h2>Install the CLI</h2>
-  <div class="install-row">
-    <code id="install-unix">curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh</code>
-    <button type="button" class="copy-button" data-copy-target="#install-unix" hidden>Copy</button>
+    <div class="install">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">CLI</p>
+          <h3>Run it locally</h3>
+        </div>
+      </div>
+      <p class="note">Single static binary for Linux, macOS, and Windows. Sets up tab completion for bash, zsh, fish, and PowerShell 7.2+ predictive suggestions automatically.</p>
+      <pre><code>spell "undo last commit"
+spell git commit --amend
+spell cast "rollback the deploy" -r
+spell list</code></pre>
+      <div class="install-links">
+        <a href="/install">Install guide</a>
+        <a href="/docs">Documentation</a>
+        <a href="https://github.com/err0rgod/spell/releases/latest" rel="noopener noreferrer">Latest release</a>
+      </div>
+    </div>
   </div>
-  <div class="install-row">
-    <code id="install-win">irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex</code>
-    <button type="button" class="copy-button" data-copy-target="#install-win" hidden>Copy</button>
-  </div>
-  <p class="hint">The installers verify checksums and set up the shell. <a href="/install">Full install guide</a></p>
-  <p class="hint"><a href="/docs">Read the docs</a></p>
 </section>
 {{template "foot" .}}{{end}}

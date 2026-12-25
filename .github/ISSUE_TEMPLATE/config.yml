@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/spell-cli/spellweb/discussions
+    about: Ask questions, get deployment help, or discuss design ideas.
+  - name: Spell CLI issues
+    url: https://github.com/spell-cli/spell/issues
+    about: Report bugs or request features for the spell CLI itself.
+  - name: Security report
+    url: https://github.com/spell-cli/spellweb/security/advisories/new
+    about: Report vulnerabilities privately. Do not open public issues for security problems.

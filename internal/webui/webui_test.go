@@ -369,8 +369,8 @@ func TestHomeTemplate(t *testing.T) {
 	// Quick install strip with both one-liners, platform tabs, and copy buttons.
 	assertContains(t, page, `<h2 id="install-title">Install the CLI</h2>`)
 	assertContains(t, page, `data-os-switcher`)
-	assertContains(t, page, "curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh")
-	assertContains(t, page, "irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex")
+	assertContains(t, page, "curl -fsSL https://raw.githubusercontent.com/spell-cli/spell/master/scripts/install.sh | sh")
+	assertContains(t, page, "irm https://raw.githubusercontent.com/spell-cli/spell/master/scripts/install.ps1 | iex")
 	assertContains(t, page, `class="code-box"`)
 	assertContains(t, page, `data-copy-target="#install-unix"`)
 	assertContains(t, page, `data-copy-target="#install-win"`)
@@ -513,10 +513,10 @@ func TestInstallTemplate(t *testing.T) {
 	assertContains(t, page, ">GitHub</a>")
 	assertContains(t, page, `class="code-box"`)
 	assertContains(t, page, `id="install-unix"`)
-	assertContains(t, page, "curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh")
+	assertContains(t, page, "curl -fsSL https://raw.githubusercontent.com/spell-cli/spell/master/scripts/install.sh | sh")
 	assertContains(t, page, `data-copy-target="#install-unix"`)
 	assertContains(t, page, `id="install-win"`)
-	assertContains(t, page, "irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex")
+	assertContains(t, page, "irm https://raw.githubusercontent.com/spell-cli/spell/master/scripts/install.ps1 | iex")
 	assertContains(t, page, `data-copy-target="#install-win"`)
 	for _, anchor := range []string{"one-line", "verify", "installer", "options", "platforms", "completion", "source"} {
 		assertContains(t, page, `id="`+anchor+`"`)
@@ -554,10 +554,10 @@ func TestInstallTemplate(t *testing.T) {
 	assertContains(t, page, "spell completion powershell | Out-String | Invoke-Expression")
 	assertContains(t, page, "Go 1.26")
 	assertContains(t, page, "CGO_ENABLED=0")
-	assertContains(t, page, "git clone https://github.com/err0rgod/spell.git")
+	assertContains(t, page, "git clone https://github.com/spell-cli/spell.git")
 	assertContains(t, page, "go build ./cmd/spell")
-	assertContains(t, page, "https://github.com/err0rgod/spell/releases/latest")
-	assertContains(t, page, "https://github.com/err0rgod/spellweb/blob/master/docs/deploy.md")
+	assertContains(t, page, "https://github.com/spell-cli/spell/releases/latest")
+	assertContains(t, page, "https://github.com/spell-cli/spellweb/blob/master/docs/deploy.md")
 	assertContains(t, page, "not the spellweb server")
 	assertNotContains(t, page, "upstream README")
 	assertNotContains(t, page, "from the install.sh header")
@@ -630,9 +630,9 @@ func TestDocsTemplate(t *testing.T) {
 	assertContains(t, page, "PowerShell 7.2+")
 	assertContains(t, page, "SpellPredictor")
 	assertNotContains(t, page, "fish uses its completions")
-	assertContains(t, page, "https://github.com/err0rgod/spell/blob/master/docs/reference.md")
-	assertContains(t, page, "https://github.com/err0rgod/spell/blob/master/docs/architecture.md")
-	assertContains(t, page, "https://github.com/err0rgod/spellweb/blob/master/docs/design.md")
+	assertContains(t, page, "https://github.com/spell-cli/spell/blob/master/docs/reference.md")
+	assertContains(t, page, "https://github.com/spell-cli/spell/blob/master/docs/architecture.md")
+	assertContains(t, page, "https://github.com/spell-cli/spellweb/blob/master/docs/design.md")
 	assertContains(t, page, `href="/install"`)
 	assertNotContains(t, page, "dynamic-query-should-not-appear")
 	assertNotContains(t, page, "dynamic-error-should-not-appear")
@@ -947,7 +947,7 @@ func TestAllPagesAccessibilityBaseline(t *testing.T) {
 		if !strings.Contains(page, `href="#main"`) || !strings.Contains(page, `id="main"`) {
 			t.Errorf("%s: missing skip link target", name)
 		}
-		if !strings.Contains(page, "https://github.com/err0rgod/spell") {
+		if !strings.Contains(page, "https://github.com/spell-cli/spell") {
 			t.Errorf("%s: missing spell repo footer link", name)
 		}
 		if !strings.Contains(page, `src="/static/app.js"`) {

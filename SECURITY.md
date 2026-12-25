@@ -5,7 +5,7 @@
 Report vulnerabilities privately through GitHub Security Advisories for this
 repository:
 
-https://github.com/err0rgod/spellweb/security/advisories/new
+https://github.com/spell-cli/spellweb/security/advisories/new
 
 Do not open public issues, discussions, or pull requests for vulnerabilities.
 Public disclosure before a fix is available puts deployed servers at risk.

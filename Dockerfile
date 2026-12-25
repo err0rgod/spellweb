@@ -34,7 +34,7 @@ RUN set -eu; \
     esac; \
     apk add --no-cache ca-certificates curl; \
     asset="spell_${SPELL_VERSION}_linux_${TARGETARCH}.tar.gz"; \
-    base="https://github.com/err0rgod/spell/releases/download/${SPELL_VERSION}"; \
+    base="https://github.com/spell-cli/spell/releases/download/${SPELL_VERSION}"; \
     work="$(mktemp -d)"; \
     echo "Fetching ${base}/${asset}"; \
     if ! curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 180 -o "$work/$asset" "$base/$asset"; then \
@@ -95,8 +95,8 @@ ARG SPELL_VERSION
 
 LABEL org.opencontainers.image.title="spellweb" \
       org.opencontainers.image.description="Hosted companion server for the spell CLI" \
-      org.opencontainers.image.source="https://github.com/err0rgod/spellweb" \
-      org.opencontainers.image.url="https://github.com/err0rgod/spellweb" \
+      org.opencontainers.image.source="https://github.com/spell-cli/spellweb" \
+      org.opencontainers.image.url="https://github.com/spell-cli/spellweb" \
       dev.spell.cli.version="${SPELL_VERSION}"
 
 # ca-certificates: HTTPS calls to the LLM provider and to GitHub for packs.

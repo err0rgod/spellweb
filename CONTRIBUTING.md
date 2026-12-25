@@ -1,7 +1,9 @@
 # Contributing to spellweb
 
 Thanks for helping improve spellweb. Bug reports, documentation fixes, and
-focused pull requests are welcome.
+focused pull requests are welcome. By participating, you agree to follow the
+[Code of Conduct](CODE_OF_CONDUCT.md). For support channels, see
+[SUPPORT.md](SUPPORT.md).
 
 ## Ground rules
 

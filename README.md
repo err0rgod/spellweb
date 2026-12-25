@@ -31,9 +31,13 @@ anatomy, Tab completion, and a grounded cast plan.
 
 ## Status
 
-Live at https://spell.nirbhay.me. The HTTP contract is frozen in
-`docs/design.md`; the server, web UI, deployment assets, and the PowerShell
-predictive completion support are implemented and released.
+Live at https://spell.nirbhay.me. The public frontend is hosted on Cloudflare
+Pages and built with `go run ./cmd/webgen`; Cloudflare Pages Functions proxy
+`/api/*`, `/v1/*`, `/admin/*`, and `/healthz` to the Go server on the VPS. The
+Go binary remains the only source of spellbook data, cast, quotas, and audit.
+The HTTP contract is frozen in `docs/design.md`; the server, web UI, deployment
+assets, and the PowerShell predictive completion support are implemented and
+released.
 
 `POST /api/cast` serves both the web cast form and the default hosted `spell
 cast` CLI call. Anonymous requests require `SPELLWEB_WEB_CAST=1` and share the

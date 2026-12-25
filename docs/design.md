@@ -5,6 +5,18 @@ proxies cast requests through a server-held LLM key, and provides the security
 layer (accounts, tokens, quotas, rate limits, audit log). The CLI repo stays
 offline-first and pure.
 
+## Frontend hosting
+
+The browser frontend is a static site hosted on Cloudflare Pages. The Go
+command `cmd/webgen` renders the embedded templates into a static output
+directory together with the CSS, JS, demo media, `_headers`, `_redirects`, and
+`_routes.json`. Client-side code in `internal/webui/static/app.js` hydrates the
+home search/cast form, `/tools`, `/tools/{tool}`, and `/command/{id}` from the
+JSON API. Cloudflare Pages Functions in `functions/_middleware.js` proxy
+`/api/*`, `/v1/*`, `/admin/*`, and `/healthz` to the Go backend at the
+configured origin hostname, keeping the public origin same-origin for browsers
+and the hosted CLI.
+
 ## Why a separate repo
 
 - The LLM provider key lives only on the server. Users authenticate with
@@ -50,6 +62,8 @@ All JSON responses use `Content-Type: application/json`. Errors are
 Public, unauthenticated:
 
 - `GET /healthz` -> `{"status":"ok"}` text or JSON.
+- `GET /api/config` -> `{"cast_enabled": true|false}` for static frontend
+  capability detection.
 - `GET /api/tools` -> `{"tools": [ToolInfo...]}` (installed tools only, from
   `spell list --json` where `installed` is true).
 - `GET /api/search?q=&limit=&tool=` -> `{"query": "...", "hits": [{entry_id, tool, tool_name, path, command, summary, score, url}]}`.
@@ -195,6 +209,6 @@ Only SHA-256 hashes of tokens are stored. Tokens are generated from
 | Path | Owner branch | Contents |
 | --- | --- | --- |
 | `cmd/spellweb`, `internal/server`, `internal/store` | `feat/server` | main, HTTP routing, auth, tokens, quotas, audit, cast proxy, spell runner |
-| `internal/webui` | `feat/webui` | embedded templates and static assets, `New(title)` and `Mount(mux)` |
+| `internal/webui` | `feat/webui` | embedded templates and static assets; `cmd/webgen` and `functions/_middleware.js` build and serve the Cloudflare Pages frontend |
 | `Dockerfile`, `docker-compose.yml`, `.github/workflows`, `deploy/`, `scripts/` | `feat/deploy` | container image, CI, compose, systemd unit, deploy docs |
 | `README.md`, `docs/design.md` | lead | overview and this contract |

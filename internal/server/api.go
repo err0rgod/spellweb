@@ -227,6 +227,19 @@ func (s *Server) resolveEntry(ctx context.Context, id string, cache *detailCache
 	return entry, detail.Tool, nil
 }
 
+// APIConfig is the public capability payload for the web frontend.
+type APIConfig struct {
+	CastEnabled bool `json:"cast_enabled"`
+}
+
+// handleAPIConfig serves GET /api/config for static frontend clients that
+// need to know whether hosted web cast is available.
+func (s *Server) handleAPIConfig(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, APIConfig{
+		CastEnabled: s.cfg.WebCast && s.cfg.ProviderKey != "",
+	})
+}
+
 // handleAPITools serves GET /api/tools with installed and bootstrap tools
 // only. Bootstrap packs (git, curl) are embedded in the spell binary and are
 // always available even though the CLI reports installed=false for them.

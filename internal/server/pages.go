@@ -264,6 +264,17 @@ func (s *Server) handleDocsPage(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// robotsTxt is the crawler policy served at /robots.txt. It allows every user
+// agent to fetch the public pages.
+const robotsTxt = "User-agent: *\nAllow: /\n"
+
+// handleRobots serves the crawler policy as plain text.
+func (s *Server) handleRobots(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	_, _ = w.Write([]byte(robotsTxt))
+}
+
 func (s *Server) handleToolsPage(w http.ResponseWriter, r *http.Request) {
 	tools, err := s.installedTools(r.Context())
 	if err != nil {

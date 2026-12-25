@@ -347,8 +347,8 @@ func TestHomeTemplate(t *testing.T) {
 	tmpl := parseTemplates(t)
 	page := execTemplate(t, tmpl, "home.html", safeSearchPage())
 
-	assertContains(t, page, `class="hero hero-compact"`)
-	assertContains(t, page, "<h1>Look up real CLI commands.</h1>")
+	assertContains(t, page, `class="band hero hero-compact"`)
+	assertContains(t, page, "<h1>A grounded command companion.</h1>")
 	assertContains(t, page, `data-cast-form`)
 	assertContains(t, page, `data-cast-result`)
 	assertContains(t, page, `aria-live="polite"`)
@@ -367,7 +367,7 @@ func TestHomeTemplate(t *testing.T) {
 		t.Errorf("expected results section before demos section")
 	}
 	// Quick install strip with both one-liners, platform tabs, and copy buttons.
-	assertContains(t, page, "<h2>Install</h2>")
+	assertContains(t, page, `<h2 id="install-title">Install the CLI</h2>`)
 	assertContains(t, page, `data-os-switcher`)
 	assertContains(t, page, "curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh")
 	assertContains(t, page, "irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex")
@@ -377,8 +377,9 @@ func TestHomeTemplate(t *testing.T) {
 	assertContains(t, page, `href="/install"`)
 	assertContains(t, page, `href="/tools"`)
 	assertContains(t, page, "Install guide")
-	assertContains(t, page, "All tools")
-	// Single silent terminal demo video, prompt examples, how-it-works, and tool packs.
+	assertContains(t, page, "Browse tools")
+	// Single silent terminal demo video, prompt examples, how-it-works, and supported tools.
+	assertContains(t, page, `class="prompt-window"`)
 	assertContains(t, page, `class="prompt-examples"`)
 	assertContains(t, page, `data-example-fill="undo last commit"`)
 	assertContains(t, page, `data-example-fill="purge cloudflare cache"`)
@@ -411,18 +412,20 @@ func TestHomeTemplate(t *testing.T) {
 	assertContains(t, page, "Local spellbook")
 	assertContains(t, page, "Checked flags")
 	assertContains(t, page, "Argv execution")
-	assertContains(t, page, "Tool packs")
+	assertContains(t, page, "Supported tools")
 	for _, pack := range []string{
 		"aws", "az", "cloudflare", "curl", "docker", "flyctl", "gcloud", "gh",
 		"git", "helm", "kubectl", "netlify", "railway", "rclone", "render",
 		"stripe", "supabase", "terraform", "vercel",
 	} {
-		assertContains(t, page, `href="/?q=`+pack+`">`+pack+`</a>`)
+		assertContains(t, page, `href="/?q=`+pack+`"`)
 	}
-	// Layout chrome: minimal header and quiet footer.
+	// Layout chrome: TablePro-style header with Install CTA, mobile drawer, 4-column footer, theme switch.
 	assertContains(t, page, `<header class="site-header">`)
+	assertContains(t, page, `class="btn-accent btn-sm header-cta"`)
+	assertContains(t, page, `class="nav-drawer"`)
 	assertContains(t, page, `<footer class="site-footer">`)
-	assertContains(t, page, `<div class="footer-meta"><strong>spell</strong><span>MIT</span></div>`)
+	assertContains(t, page, `data-theme-switch`)
 	assertContains(t, page, `>Tools</a>`)
 	assertContains(t, page, `>Privacy</a>`)
 	assertContains(t, page, `>GitHub</a>`)
@@ -432,7 +435,6 @@ func TestHomeTemplate(t *testing.T) {
 		"Works with the tools you already use", "hero-meta", "hero-aside",
 		"Why it stays reliable", "All recordings on GitHub", "01 / SPELLBOOK",
 		"Cast (sound)", "12s MP4 with sound", "Run it locally",
-		"Browse tools", ">Demos</a>", ">License</a>", "offline-first CLI companion",
 		"Cast output is validated against the spellbook.",
 	} {
 		assertNotContains(t, page, unwanted)
@@ -457,7 +459,7 @@ func TestHomeTemplateCastDisabled(t *testing.T) {
 	// Server-rendered hits still render for the fallback query.
 	assertContains(t, page, `href="/command/git:commit"`)
 	// The install section stays available in fallback mode.
-	assertContains(t, page, "<h2>Install</h2>")
+	assertContains(t, page, `<h2 id="install-title">Install the CLI</h2>`)
 	assertContains(t, page, `href="/install"`)
 	assertContains(t, page, `href="/docs"`)
 }
@@ -471,7 +473,7 @@ func TestHomeTemplateEmptyQuery(t *testing.T) {
 	hd.Hits = nil
 	p.Data = hd
 	page := execTemplate(t, tmpl, "home.html", p)
-	assertContains(t, page, `class="hero"`)
+	assertContains(t, page, `class="band hero"`)
 	assertNotContains(t, page, `hero-compact`)
 	assertContains(t, page, `value=""`)
 	assertNotContains(t, page, "<h2>Results</h2>")
@@ -1060,8 +1062,8 @@ func TestStaticAssets(t *testing.T) {
 			t.Errorf("style.css unexpectedly contains %q", banned)
 		}
 	}
-	// style.css: the theme is pitch black with a cyan accent.
-	for _, want := range []string{"--bg: #050607", "--accent: #22d3ee"} {
+	// style.css: dark charcoal surface with warm amber accent.
+	for _, want := range []string{"--bg: #141414", "--accent: #f08214"} {
 		if strings.Count(styleCSS, want) < 1 {
 			t.Errorf("style.css must define %q", want)
 		}

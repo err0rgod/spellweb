@@ -182,9 +182,9 @@ func TestHomePageRendering(t *testing.T) {
 		t.Fatalf("content type = %q", ct)
 	}
 	for _, want := range []string{
-		"<h1>Look up real CLI commands.</h1>",
-		`class="hero hero-compact"`,
-		`>spell</a>`,
+		"<h1>A grounded command companion.</h1>",
+		`class="band hero hero-compact"`,
+		`<span>spell</span></a>`,
 		"data-search-form",
 		`aria-label="Ask for a command"`,
 		`value="undo last commit"`,
@@ -193,7 +193,7 @@ func TestHomePageRendering(t *testing.T) {
 		`href="/command/git:commit"`,
 		"git commit",
 		"Record changes",
-		"<h2>Install</h2>",
+		`<h2 id="install-title">Install the CLI</h2>`,
 		"curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh",
 		"irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex",
 		`data-copy-target="#install-unix"`,
@@ -234,7 +234,7 @@ func TestHomePageRendering(t *testing.T) {
 		}
 	}
 	// The minimal home page must not carry old marketing clutter or extra demos.
-	for _, unwanted := range []string{"tool-card", "Examples:", "commands and", "tools-overview", "data-demo-stage", "data-demo-tab", "data-demo-panel", "demo-tabs", "demo-tab", "demo-frame-gif", "hero-aside", "hero-meta", "Why it stays reliable", "Browse tools", ">License</a>"} {
+	for _, unwanted := range []string{"tool-card", "Examples:", "commands and", "tools-overview", "data-demo-stage", "data-demo-tab", "data-demo-panel", "demo-tabs", "demo-tab", "demo-frame-gif", "hero-aside", "hero-meta", "Why it stays reliable"} {
 		if strings.Contains(html, unwanted) {
 			t.Fatalf("home page unexpectedly contains %q", unwanted)
 		}
@@ -367,8 +367,8 @@ func TestHomePageShowsCastFormWhenEnabled(t *testing.T) {
 	for _, want := range []string{
 		"data-cast-form",
 		"data-cast-result",
-		"<h1>Look up real CLI commands.</h1>",
-		"<h2>Install</h2>",
+		"<h1>A grounded command companion.</h1>",
+		`<h2 id="install-title">Install the CLI</h2>`,
 		"install.sh | sh",
 		"install.ps1 | iex",
 	} {
@@ -426,7 +426,7 @@ func TestHomePageRendersWhenSpellListFails(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d", res.StatusCode)
 	}
-	if !strings.Contains(html, "<h1>Look up real CLI commands.</h1>") {
+	if !strings.Contains(html, "<h1>A grounded command companion.</h1>") {
 		t.Fatal("home page must render without the tool list")
 	}
 	if strings.Contains(html, "cast failed") {

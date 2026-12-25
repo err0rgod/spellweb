@@ -485,6 +485,52 @@
     activate(isWin ? 'win' : 'unix');
   });
 
+  // Theme switcher in the footer (light, dark, system). Defaults to dark
+  // when nothing is stored; persists in localStorage when available.
+  var themeRoot = document.documentElement;
+  var themeSwitches = document.querySelectorAll('[data-theme-switch]');
+  function applyTheme(mode) {
+    if (mode !== 'light' && mode !== 'dark' && mode !== 'system') mode = 'dark';
+    themeRoot.setAttribute('data-theme', mode);
+    themeSwitches.forEach(function (group) {
+      group.querySelectorAll('[data-theme-set]').forEach(function (btn) {
+        var on = btn.getAttribute('data-theme-set') === mode;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    });
+  }
+  if (themeSwitches.length > 0) {
+    var savedTheme = 'dark';
+    try { savedTheme = window.localStorage.getItem('spellweb-theme') || 'dark'; } catch (err) {}
+    applyTheme(savedTheme);
+    themeSwitches.forEach(function (group) {
+      group.hidden = false;
+      group.querySelectorAll('[data-theme-set]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var mode = btn.getAttribute('data-theme-set') || 'dark';
+          applyTheme(mode);
+          try { window.localStorage.setItem('spellweb-theme', mode); } catch (err) {}
+        });
+      });
+    });
+  }
+
+  // Close the mobile navigation drawer when clicking outside it or pressing Escape.
+  var navDrawer = document.querySelector('.nav-drawer');
+  if (navDrawer) {
+    document.addEventListener('click', function (ev) {
+      if (navDrawer.open && !navDrawer.contains(ev.target)) {
+        navDrawer.open = false;
+      }
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && navDrawer.open) {
+        navDrawer.open = false;
+      }
+    });
+  }
+
   // Press '/' outside form fields to focus the primary ask/search input.
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) return;

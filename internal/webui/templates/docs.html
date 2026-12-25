@@ -1,0 +1,79 @@
+{{define "docs.html"}}{{template "head" .}}
+<div class="doc-layout">
+  <nav class="toc" aria-label="On this page">
+    <a href="#about">About</a>
+    <a href="#web">Web app</a>
+    <a href="#cli">CLI</a>
+    <a href="#cast">Cast</a>
+    <a href="#packs">Packs</a>
+    <a href="#safety">Safety</a>
+    <a href="#shell">Shell</a>
+    <a href="#more">More</a>
+  </nav>
+  <article>
+    <h1>Documentation</h1>
+    <p class="lede">Spell is an offline-first command companion. Install and docs pages are static. Spellbook pages come from the spell CLI on the server.</p>
+
+    <section class="doc-section" id="about">
+      <h2>About</h2>
+      <p>Spell is an offline-first command companion. It finds a command from the spellbook and checks flags against that spellbook. It does not invent flags.</p>
+    </section>
+
+    <section class="doc-section" id="web">
+      <h2>Web app</h2>
+      <p>This site is the hosted companion. The home page asks in plain language (hosted cast when the server enables it, otherwise search). <a href="/tools">/tools</a> browses installed tools, and /command pages show anatomy, flags, and examples.</p>
+      <p>Spellbook pages come from the spell CLI on the server. Install and docs pages are static.</p>
+    </section>
+
+    <section class="doc-section" id="cli">
+      <h2>CLI</h2>
+      <p>Offline search:</p>
+      <pre><code>spell "undo last commit"</code></pre>
+      <p>Command anatomy:</p>
+      <pre><code>spell git commit --amend</code></pre>
+      <p>A grounded plan:</p>
+      <pre><code>spell cast "create an ec2 instance and attach an elastic ip"</code></pre>
+      <p>Show the plan, confirm, then run:</p>
+      <pre><code>spell cast "rollback the deploy" -r</code></pre>
+      <p><code>spell</code> with no args opens the interactive TUI.</p>
+    </section>
+
+    <section class="doc-section" id="cast">
+      <h2>Cast</h2>
+      <p>Cast defaults to the hosted server at <a href="https://spell.nirbhay.me" rel="noopener noreferrer">https://spell.nirbhay.me</a> so no API key is required.</p>
+      <p>Direct mode uses <code>TOKENHARBOR_API_KEY</code> or <code>SPELL_LLM_API_KEY</code>.</p>
+      <p><code>SPELL_CAST_MODE=direct</code> or <code>SPELL_CAST_MODE=server</code> forces a mode.</p>
+    </section>
+
+    <section class="doc-section" id="packs">
+      <h2>Packs</h2>
+      <p>Bootstrap packs are git and curl. Larger packs install with <code>spell add</code>, for example:</p>
+      <pre><code>spell add gh docker kubectl terraform</code></pre>
+      <p><code>spell list</code> shows tools. <code>spell update</code> refreshes packs.</p>
+      <p>Example packs include the AWS CLI, Azure, gcloud, Cloudflare, Docker, GitHub CLI, Kubernetes, Terraform, and others.</p>
+    </section>
+
+    <section class="doc-section" id="safety">
+      <h2>Safety</h2>
+      <p>Commands run as argv, never through a shell. Destructive commands need typed confirmation. <code>--yes</code> does not bypass that guard unless <code>--allow-destructive</code> is also set.</p>
+      <p>Proposals that contain &lt;placeholders&gt; are shown but not run until the placeholders are replaced.</p>
+    </section>
+
+    <section class="doc-section" id="shell">
+      <h2>Shell</h2>
+      <p><code>spell quiet on</code> limits live suggestions to lines that start with spell. <code>spell quiet off</code> restores them.</p>
+      <p>bash cycles suggestions with Tab. zsh can use zsh-autocomplete. fish uses its completions. PowerShell 7.2+ offers predictive IntelliSense via SpellPredictor.</p>
+    </section>
+
+    <section class="doc-section" id="more">
+      <h2>More</h2>
+      <ul>
+        <li><a href="https://github.com/err0rgod/spell/blob/master/docs/reference.md" rel="noopener noreferrer">CLI reference</a></li>
+        <li><a href="https://github.com/err0rgod/spell/blob/master/docs/architecture.md" rel="noopener noreferrer">Architecture</a></li>
+        <li><a href="https://github.com/err0rgod/spellweb/blob/master/docs/design.md" rel="noopener noreferrer">spellweb design</a></li>
+        <li><a href="/install">Install the CLI</a></li>
+      </ul>
+    </section>
+  </article>
+</div>
+{{template "foot" .}}{{end}}

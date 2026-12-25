@@ -33,8 +33,8 @@
 </section>
 {{end}}
 
-<details class="install">
-  <summary>Install the CLI</summary>
+<section class="install">
+  <h2>Install the CLI</h2>
   <div class="install-row">
     <code id="install-unix">curl -fsSL https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.sh | sh</code>
     <button type="button" class="copy-button" data-copy-target="#install-unix" hidden>Copy</button>
@@ -43,5 +43,7 @@
     <code id="install-win">irm https://raw.githubusercontent.com/err0rgod/spell/master/scripts/install.ps1 | iex</code>
     <button type="button" class="copy-button" data-copy-target="#install-win" hidden>Copy</button>
   </div>
-</details>
+  <p class="hint">The installers verify checksums and set up the shell. <a href="/install">Full install guide</a></p>
+  <p class="hint"><a href="/docs">Read the docs</a></p>
+</section>
 {{template "foot" .}}{{end}}

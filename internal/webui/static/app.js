@@ -5,6 +5,9 @@
 (function () {
   'use strict';
 
+  var mainEl = document.getElementById('main');
+  if (mainEl) mainEl.classList.remove('no-js');
+
   function debounce(fn, delay) {
     var timer = null;
     return function () {
@@ -256,17 +259,19 @@
             out.appendChild(el('p', 'note', data.note || 'No command was proposed for that. Try rephrasing.'));
             return;
           }
-          data.proposals.forEach(function (step, index) {
+          var total = data.proposals.length;
+          data.proposals.forEach(function (step, idx) {
             var argv = (step.argv || []).join(' ');
             var box = el('div', 'step' + (step.destructive ? ' destructive' : ''), null);
             var row = el('div', 'step-cmd', null);
-            row.appendChild(el('code', null, '$ ' + argv));
+            var prefix = total > 1 ? '[' + (idx + 1) + '/' + total + '] $ ' : '$ ';
+            row.appendChild(el('code', null, prefix + argv));
             var copyButton = makeCopyButton(function () { return argv; });
             copyButton.addEventListener('click', function () {
               sendTelemetry('cast_copy', {
                 query: goal,
                 entry_id: step.entry_id || '',
-                position: index + 1
+                position: idx + 1
               });
             });
             row.appendChild(copyButton);
@@ -526,5 +531,98 @@
     input.addEventListener('blur', function () {
       setTimeout(function () { if (activeInput === input) closeSuggest(); }, 120);
     });
+  });
+
+  // Tabbed quick-install platform switcher (macOS/Linux vs Windows).
+  document.querySelectorAll('[data-os-switcher]').forEach(function (root) {
+    var tabs = Array.prototype.slice.call(root.querySelectorAll('[data-os-tab]'));
+    var panels = Array.prototype.slice.call(root.querySelectorAll('[data-os-panel]'));
+    if (tabs.length === 0 || panels.length === 0) return;
+
+    function activate(key) {
+      tabs.forEach(function (tab) {
+        var on = tab.getAttribute('data-os-tab') === key;
+        tab.classList.toggle('active', on);
+        tab.setAttribute('aria-selected', on ? 'true' : 'false');
+        tab.setAttribute('tabindex', on ? '0' : '-1');
+      });
+      panels.forEach(function (panel) {
+        panel.hidden = panel.getAttribute('data-os-panel') !== key;
+      });
+    }
+
+    tabs.forEach(function (tab, idx) {
+      tab.addEventListener('click', function () {
+        activate(tab.getAttribute('data-os-tab'));
+      });
+      tab.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
+        ev.preventDefault();
+        var next = ev.key === 'ArrowRight' ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
+        tabs[next].focus();
+        activate(tabs[next].getAttribute('data-os-tab'));
+      });
+    });
+
+    var isWin = /Windows/i.test(navigator.userAgent || '');
+    activate(isWin ? 'win' : 'unix');
+  });
+
+  // Tabbed terminal recordings stage on the home page.
+  document.querySelectorAll('[data-demo-stage]').forEach(function (stage) {
+    var tabs = Array.prototype.slice.call(stage.querySelectorAll('[data-demo-tab]'));
+    var panels = Array.prototype.slice.call(stage.querySelectorAll('[data-demo-panel]'));
+    if (tabs.length === 0 || panels.length === 0) return;
+
+    function activate(key) {
+      tabs.forEach(function (tab) {
+        var on = tab.getAttribute('data-demo-tab') === key;
+        tab.classList.toggle('active', on);
+        tab.setAttribute('aria-selected', on ? 'true' : 'false');
+        tab.setAttribute('tabindex', on ? '0' : '-1');
+      });
+      panels.forEach(function (panel) {
+        var show = panel.getAttribute('data-demo-panel') === key;
+        if (!show) {
+          var video = panel.querySelector('video');
+          if (video && !video.paused) {
+            try { video.pause(); } catch (err) { /* ignore */ }
+          }
+        }
+        panel.hidden = !show;
+      });
+    }
+
+    tabs.forEach(function (tab, idx) {
+      tab.addEventListener('click', function () {
+        activate(tab.getAttribute('data-demo-tab'));
+      });
+      tab.addEventListener('keydown', function (ev) {
+        var next = -1;
+        if (ev.key === 'ArrowRight') next = (idx + 1) % tabs.length;
+        else if (ev.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
+        else if (ev.key === 'Home') next = 0;
+        else if (ev.key === 'End') next = tabs.length - 1;
+        if (next < 0) return;
+        ev.preventDefault();
+        tabs[next].focus();
+        activate(tabs[next].getAttribute('data-demo-tab'));
+      });
+    });
+
+    activate(tabs[0].getAttribute('data-demo-tab'));
+  });
+
+  // Press '/' outside form fields to focus the primary ask/search input.
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    var target = ev.target;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
+      return;
+    }
+    var askInput = document.querySelector('input[data-suggest]');
+    if (!askInput) return;
+    ev.preventDefault();
+    askInput.focus();
   });
 })();

@@ -182,10 +182,10 @@ func TestHomePageRendering(t *testing.T) {
 		t.Fatalf("content type = %q", ct)
 	}
 	for _, want := range []string{
-		"<h1>What do you want to do?</h1>",
+		"<h1>Ask for a command. Get a grounded one.</h1>",
 		`>spell</a>`,
 		"data-search-form",
-		`aria-label="What do you want to do?"`,
+		`aria-label="Ask for a command"`,
 		`value="undo last commit"`,
 		"data-results",
 		"Matching commands",
@@ -205,9 +205,10 @@ func TestHomePageRendering(t *testing.T) {
 		`href="/static/style.css"`,
 		`src="/static/app.js"`,
 		`id="demos"`,
+		`data-demo-stage`,
 		`/static/demos/demo-cast.mp4`,
 		`/static/demos/demo-anatomy.mp4`,
-		`/static/demos/demo-cast.gif`,
+		`/static/demos/demo-search.gif`,
 		`data-example-fill="undo last commit"`,
 	} {
 		if !strings.Contains(html, want) {
@@ -351,7 +352,7 @@ func TestHomePageShowsCastFormWhenEnabled(t *testing.T) {
 	for _, want := range []string{
 		"data-cast-form",
 		"data-cast-result",
-		"<h1>What do you want to do?</h1>",
+		"<h1>Ask for a command. Get a grounded one.</h1>",
 		"Install the CLI",
 		"install.sh | sh",
 		"install.ps1 | iex",
@@ -410,7 +411,7 @@ func TestHomePageRendersWhenSpellListFails(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d", res.StatusCode)
 	}
-	if !strings.Contains(html, "<h1>What do you want to do?</h1>") {
+	if !strings.Contains(html, "<h1>Ask for a command. Get a grounded one.</h1>") {
 		t.Fatal("home page must render without the tool list")
 	}
 	if strings.Contains(html, "cast failed") {

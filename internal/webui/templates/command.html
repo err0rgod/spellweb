@@ -10,9 +10,9 @@
   <p class="lede">{{$e.Summary}}</p>
   <div class="tool-meta">
     <span class="badge badge-tool"><a href="/tools/{{$d.Tool.ID}}">{{$d.ToolName}}</a></span>
-    {{if $e.Synopsis}}<span>synopsis: <code>{{$e.Synopsis}}</code></span>{{end}}
-    {{if risk $e.RiskHints}}<span class="badge badge-danger">destructive</span>{{end}}
     <span class="badge">entry {{$e.ID}}</span>
+    {{if risk $e.RiskHints}}<span class="badge badge-danger">destructive</span>{{end}}
+    {{if $e.Synopsis}}<span class="command-synopsis">synopsis: <code>{{$e.Synopsis}}</code></span>{{end}}
   </div>
 </section>
 

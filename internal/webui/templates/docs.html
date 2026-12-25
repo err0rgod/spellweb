@@ -12,17 +12,17 @@
   </nav>
   <article class="doc-article">
     <h1>Documentation</h1>
-    <p class="lede">Spell is an offline-first command companion. Install and docs pages are static. Spellbook pages come from the spell CLI on the server.</p>
+    <p class="lede">Offline lookup, command anatomy, and grounded cast from one binary.</p>
 
     <section class="doc-section" id="about">
       <h2>About</h2>
-      <p>Spell is an offline-first command companion. It finds a command from the spellbook and checks flags against that spellbook. It does not invent flags.</p>
+      <p>Spell looks up commands from local SQLite spellbooks and checks proposed flags against real CLI help. It does not invent flags.</p>
     </section>
 
     <section class="doc-section" id="web">
       <h2>Web app</h2>
-      <p>This site is the hosted companion. The home page asks in plain language (hosted cast when the server enables it, otherwise search). <a href="/tools">/tools</a> browses installed tools, and /command pages show anatomy, flags, and examples.</p>
-      <p>Spellbook pages come from the spell CLI on the server. Install and docs pages are static.</p>
+      <p>The home page runs hosted cast when enabled on the server, or search otherwise. <a href="/tools">/tools</a> browses installed tools, and <code>/command/{id}</code> pages show anatomy, flags, and examples.</p>
+      <p>Tool and command pages come from the spell CLI on the server. Install, docs, and privacy pages are static.</p>
     </section>
 
     <section class="doc-section" id="cli">
@@ -40,29 +40,29 @@
 
     <section class="doc-section" id="cast">
       <h2>Cast</h2>
-      <p>Cast defaults to the hosted server at <a href="https://spell.nirbhay.me" rel="noopener noreferrer">https://spell.nirbhay.me</a> so no API key is required. Hosted server requests are covered by the <a href="/privacy">privacy policy</a>.</p>
+      <p>Cast defaults to <a href="https://spell.nirbhay.me" rel="noopener noreferrer">https://spell.nirbhay.me</a> so no API key is required. Hosted requests are covered by the <a href="/privacy">privacy policy</a>.</p>
       <p>Direct mode uses <code>TOKENHARBOR_API_KEY</code> or <code>SPELL_LLM_API_KEY</code>.</p>
       <p><code>SPELL_CAST_MODE=direct</code> or <code>SPELL_CAST_MODE=server</code> forces a mode.</p>
     </section>
 
     <section class="doc-section" id="packs">
       <h2>Packs</h2>
-      <p>Bootstrap packs are git and curl. Larger packs install with <code>spell add</code>, for example:</p>
+      <p>Bootstrap packs are <code>git</code> and <code>curl</code>. Install more with <code>spell add</code>:</p>
       <pre><code>spell add gh docker kubectl terraform</code></pre>
-      <p><code>spell list</code> shows tools. <code>spell update</code> refreshes packs.</p>
-      <p>Example packs include the AWS CLI, Azure, gcloud, Cloudflare, Docker, GitHub CLI, Kubernetes, Terraform, and others.</p>
+      <p><code>spell list</code> shows installed tools. <code>spell update</code> refreshes packs.</p>
+      <p>Available packs: <code>aws</code>, <code>az</code>, <code>cloudflare</code>, <code>curl</code>, <code>docker</code>, <code>flyctl</code>, <code>gcloud</code>, <code>gh</code>, <code>git</code>, <code>helm</code>, <code>kubectl</code>, <code>netlify</code>, <code>railway</code>, <code>rclone</code>, <code>render</code>, <code>stripe</code>, <code>supabase</code>, <code>terraform</code>, <code>vercel</code>.</p>
     </section>
 
     <section class="doc-section" id="safety">
       <h2>Safety</h2>
-      <p>Commands run as argv, never through a shell. Destructive commands need typed confirmation. <code>--yes</code> does not bypass that guard unless <code>--allow-destructive</code> is also set.</p>
-      <p>Proposals that contain &lt;placeholders&gt; are shown but not run until the placeholders are replaced.</p>
+      <p>Commands run as argv, never through a shell. Destructive commands require typed confirmation. <code>--yes</code> does not bypass that guard unless <code>--allow-destructive</code> is also set.</p>
+      <p>Proposals containing <code>&lt;placeholders&gt;</code> are shown but blocked from running until replaced.</p>
     </section>
 
     <section class="doc-section" id="shell">
       <h2>Shell</h2>
-      <p><code>spell quiet on</code> limits live suggestions to lines that start with spell. <code>spell quiet off</code> restores them.</p>
-      <p>bash cycles suggestions with Tab. zsh can use zsh-autocomplete. fish uses its completions. PowerShell 7.2+ offers predictive IntelliSense via SpellPredictor.</p>
+      <p><code>spell quiet on</code> limits live suggestions to lines starting with <code>spell</code>. <code>spell quiet off</code> restores them.</p>
+      <p>bash cycles suggestions with Tab. zsh supports native completion and optional zsh-autocomplete. PowerShell 7.2+ provides predictive IntelliSense via SpellPredictor.</p>
     </section>
 
     <section class="doc-section" id="more">

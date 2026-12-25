@@ -1,7 +1,7 @@
 {{define "tools.html"}}{{template "head" .}}
 <section class="page-head">
   <h1>Tools</h1>
-  <p class="lede">Every tool installed on this server. Open a tool to browse its commands, flags, and examples.</p>
+  <p class="lede">Installed tools. Open one to browse commands and flags.</p>
 </section>
 {{if .Tools}}
 <div class="tool-grid">
@@ -10,7 +10,7 @@
     <div class="tool-card-head">
       <span class="tool-name">{{.Name}}</span>
       {{if eq .Name .ID}}{{else}}<span class="tool-alias">{{.ID}}</span>{{end}}
-      <span class="tool-count">{{.EntryCount}} commands</span>
+      <span class="tool-count">{{if eq .EntryCount 1}}1 command{{else}}{{.EntryCount}} commands{{end}}</span>
     </div>
     <p class="tool-summary">{{.Summary}}</p>
     <div class="tool-meta">
